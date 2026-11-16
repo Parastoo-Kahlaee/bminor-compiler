@@ -3,6 +3,7 @@
 #include "bminor/lexer.hpp"
 #include "bminor/ast.hpp"
 #include "bminor/parser.hpp"
+#include "bminor/highlight.hpp"
 
 #include <functional>
 #include <iostream>
@@ -278,6 +279,40 @@ int main() {
             const auto result = program(input);
             check(result.root != nullptr, "program recovery must return a tree");
         }
+    });
+
+    test("AST roles distinguish same-spelling function and variable names", [] {
+        const auto lexed = scan(R"bm(foo: function integer (x: integer) = {
+            foo: integer = 1; (foo)(x); print foo, "foo()"; return foo;
+        })bm");
+        const auto parsed = Parser(lexed.tokens).parse();
+        check(parsed.diagnostics.empty(), "role sample rejected");
+        const auto styles = classify(lexed.tokens, parsed.root.get(), {});
+        std::vector<Style> names;
+        for (std::size_t i = 0; i < lexed.tokens.size(); ++i)
+            if (lexed.tokens[i].lexeme == "foo") names.push_back(styles[i]);
+        check(names == std::vector<Style>{Style::Function, Style::Default, Style::Function,
+                                         Style::Default, Style::Default},
+              "function coloring must use AST positions, not a global spelling set");
+    });
+
+    test("required lexical colors and error precedence", [] {
+        const auto lexed = scan("if integer true 42 'a' \"x\" + //comment\n@");
+        const auto styles = classify(lexed.tokens, nullptr, lexed.diagnostics);
+        const std::vector<Style> expected{Style::Keyword, Style::TypeName, Style::Number,
+            Style::Number, Style::Text, Style::Text, Style::Operator, Style::Comment, Style::Error};
+        std::vector<Style> actual;
+        for (std::size_t i = 0; i < lexed.tokens.size(); ++i)
+            if (lexed.tokens[i].kind != TokenKind::Whitespace && lexed.tokens[i].kind != TokenKind::End)
+                actual.push_back(styles[i]);
+        check(actual == expected, "missing highlighting category");
+        check(style_info(Style::Keyword).bold && style_info(Style::Comment).italic &&
+              style_info(Style::Error).underline, "required style flags missing");
+        const auto names = scan("f: function void ();");
+        const auto tree = Parser(names.tokens).parse();
+        Diagnostic error{names.tokens[0].span, "parser", "example"};
+        check(classify(names.tokens, tree.root.get(), {error})[0] == Style::Error,
+              "error styling must override AST function styling");
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";
