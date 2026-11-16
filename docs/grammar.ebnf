@@ -1,0 +1,57 @@
+(* Quoted text denotes terminals. Braces mean repetition; brackets mean option.
+   Whitespace and comments are skipped by the parser. See lexical-design.md.
+   identifier, integer_literal, boolean_literal, string_literal, and
+   character_literal are terminals produced by the lexer. *)
+
+program = { declaration } ;
+
+declaration = identifier ":"
+              ( function_type ( ";" | "=" block )
+              | value_type [ "=" initializer ] ";" ) ;
+
+local_declaration = identifier ":"
+                    ( function_type ";"
+                    | value_type [ "=" initializer ] ";" ) ;
+
+type = value_type | function_type ;
+value_type = scalar_type | "array" "[" expression "]" type ;
+scalar_type = "integer" | "boolean" | "char" | "string" ;
+return_type = scalar_type | "void" ;
+function_type = "function" return_type "(" [ parameters ] ")" ;
+parameters = parameter { "," parameter } ;
+parameter = identifier ":" parameter_type ;
+parameter_type = scalar_type
+               | "array" "[" [ expression ] "]" parameter_type
+               | function_type ;
+
+initializer = expression | "{" [ initializer { "," initializer } ] "}" ;
+
+block = "{" { statement } "}" ;
+statement = local_declaration
+          | block
+          | "if" "(" expression ")" statement [ "else" statement ]
+          | "for" "(" [ expression ] ";" [ expression ] ";"
+                        [ expression ] ")" statement
+          | "return" [ expression ] ";"
+          | "print" [ expression_list ] ";"
+          | [ expression ] ";" ;
+
+expression_list = expression { "," expression } ;
+expression = assignment ;
+assignment = logical_or [ "=" assignment ] ;
+logical_or = logical_and { "||" logical_and } ;
+logical_and = comparison { "&&" comparison } ;
+comparison = additive { ( "<" | "<=" | ">" | ">=" | "==" | "!=" ) additive } ;
+additive = multiplicative { ( "+" | "-" ) multiplicative } ;
+multiplicative = power { ( "*" | "/" | "%" ) power } ;
+power = unary [ "^" power ] ;
+unary = ( "-" | "!" ) unary | postfix ;
+postfix = access { "++" | "--" } ;
+access = primary { "(" [ expression_list ] ")" | "[" expression "]" } ;
+primary = identifier | integer_literal | boolean_literal
+        | string_literal | character_literal | "(" expression ")" ;
+
+(* An else is consumed by the closest unmatched if. This is an explicit
+   disambiguation rule, not a claim that the optional-else grammar is LL(1).
+   A declaration is distinguished from an identifier-led expression with
+   two significant tokens: identifier followed by colon. *)

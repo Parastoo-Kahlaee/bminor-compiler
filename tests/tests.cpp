@@ -1,11 +1,13 @@
 #include "bminor/source.hpp"
 #include "bminor/token.hpp"
 #include "bminor/lexer.hpp"
+#include "bminor/ast.hpp"
 
 #include <functional>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <sstream>
 
 using namespace bminor;
 
@@ -120,6 +122,19 @@ int main() {
         check(result.diagnostics.size() == 2, "one diagnostic per unknown character expected");
         check(tokens[0].lexeme.size() == 2 && tokens[1].lexeme.size() == 1, "invalid spans");
         check(tokens.back().lexeme == "x", "stopped at null byte");
+    });
+
+    test("AST ownership, locations, and deferred type annotations", [] {
+        Location start{"tree.bminor", 4, 2, 10};
+        auto root = std::make_unique<Node>(NodeKind::ReturnStmt, Span{start, start});
+        root->children.push_back(std::make_unique<Node>(NodeKind::IntegerLiteral,
+                                                       Span{start, start}, "12"));
+        check(!root->type_annotation && !root->children[0]->type_annotation,
+              "phase one must leave semantic types unset");
+        std::ostringstream out;
+        dump_ast(*root, out);
+        check(out.str().find("IntegerLiteral \"12\" @\"tree.bminor\":4:2 type=null") != std::string::npos,
+              "AST dump lost location or literal value");
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";
