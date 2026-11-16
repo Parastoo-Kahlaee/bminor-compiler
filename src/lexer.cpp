@@ -15,6 +15,24 @@ bool digit(char c) { return c >= '0' && c <= '9'; }
 
 bool space(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
 
+std::size_t utf8_width(std::string_view text, std::size_t offset) {
+    const auto first = static_cast<unsigned char>(text[offset]);
+    const std::size_t width = first >= 0xc2 && first <= 0xdf ? 2 :
+                              first >= 0xe0 && first <= 0xef ? 3 :
+                              first >= 0xf0 && first <= 0xf4 ? 4 : 1;
+    if (offset + width > text.size()) return 1;
+    for (std::size_t i = 1; i < width; ++i) {
+        const auto c = static_cast<unsigned char>(text[offset + i]);
+        if (c < 0x80 || c > 0xbf) return 1;
+    }
+    if (width >= 3) {
+        const auto second = static_cast<unsigned char>(text[offset + 1]);
+        if ((first == 0xe0 && second < 0xa0) || (first == 0xed && second >= 0xa0) ||
+            (first == 0xf0 && second < 0x90) || (first == 0xf4 && second >= 0x90)) return 1;
+    }
+    return width;
+}
+
 const std::unordered_map<std::string, TokenKind> keywords = {
     {"array", TokenKind::KwArray}, {"boolean", TokenKind::KwBoolean},
     {"char", TokenKind::KwChar}, {"else", TokenKind::KwElse},
@@ -81,6 +99,34 @@ void Lexer::number(const Location& start) {
     emit(TokenKind::Integer, start);
 }
 
+void Lexer::literal(const Location& start) {
+    const char delimiter = take();
+    const bool character = delimiter == '\'';
+    const std::string name = character ? "character literal" : "string literal";
+    bool closed = false;
+    bool ascii = true;
+    std::size_t length = 0;
+    while (!at_end() && peek() != '\r' && peek() != '\n') {
+        if (peek() == delimiter) {
+            take();
+            closed = true;
+            break;
+        }
+        if (peek() == '\\') {
+            take();
+            if (at_end() || peek() == '\r' || peek() == '\n') break;
+        }
+        const auto c = static_cast<unsigned char>(take());
+        if (c == 0 || c >= 128) ascii = false;
+        ++length;
+    }
+    if (!closed) invalid(start, "unterminated " + name);
+    else if (!ascii) invalid(start, name + " must contain ASCII characters; use \\0 for null");
+    else if (character && length != 1) invalid(start, "character literal must contain exactly one character");
+    else if (!character && length > 256) invalid(start, "string literal exceeds 256 decoded characters");
+    else emit(character ? TokenKind::Character : TokenKind::String, start);
+}
+
 void Lexer::symbol(const Location& start) {
     if (peek() == '/' && peek(1) == '/') {
         take(); take();
@@ -121,7 +167,8 @@ void Lexer::symbol(const Location& start) {
             return;
         }
     }
-    take();
+    const auto width = utf8_width(source_.text, position_.offset);
+    for (std::size_t i = 0; i < width; ++i) take();
     invalid(start, "unrecognized character");
 }
 
@@ -135,6 +182,8 @@ LexResult Lexer::scan() {
             word(start);
         } else if (digit(peek())) {
             number(start);
+        } else if (peek() == '"' || peek() == '\'') {
+            literal(start);
         } else {
             symbol(start);
         }

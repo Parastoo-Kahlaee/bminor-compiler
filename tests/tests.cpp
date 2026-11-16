@@ -91,6 +91,37 @@ int main() {
               "identifier length limit missing");
     });
 
+    test("quoted literals keep exact spelling and textbook escapes", [] {
+        const auto result = scan(R"bm("hello\n\0\q\"" 'a' '\n' '\\' '\'' "")bm");
+        const auto tokens = significant(result);
+        check(result.diagnostics.empty(), "valid escaped literal rejected");
+        check(tokens.size() == 6, "wrong literal count");
+        check(tokens[0].kind == TokenKind::String && tokens[1].kind == TokenKind::Character,
+              "literal kinds");
+        check(tokens[0].lexeme == R"bm("hello\n\0\q\"")bm", "lost raw escape spelling");
+        check(tokens[5].lexeme == "\"\"", "empty string lost");
+    });
+
+    test("literal errors recover at the next line", [] {
+        const auto result = scan("\"unfinished\nx: integer; '' 'ab' \"ok\"");
+        const auto tokens = significant(result);
+        check(result.diagnostics.size() == 3, "missing literal diagnostics");
+        check(tokens[0].kind == TokenKind::Invalid && tokens[1].lexeme == "x",
+              "unterminated string swallowed later line");
+        check(tokens.back().kind == TokenKind::String, "did not scan later valid literal");
+        check(scan("\"trailing\\").diagnostics.size() == 1, "EOF escape not handled");
+        check(scan("\"" + std::string(256, 'a') + "\"").diagnostics.empty(), "256-char string rejected");
+        check(scan("\"" + std::string(257, 'a') + "\"").diagnostics.size() == 1, "string limit missing");
+    });
+
+    test("non-ASCII unknown characters and embedded null do not stop scanning", [] {
+        const auto result = scan(std::string("\xc3\xa9") + std::string(1, '\0') + "x");
+        const auto tokens = significant(result);
+        check(result.diagnostics.size() == 2, "one diagnostic per unknown character expected");
+        check(tokens[0].lexeme.size() == 2 && tokens[1].lexeme.size() == 1, "invalid spans");
+        check(tokens.back().lexeme == "x", "stopped at null byte");
+    });
+
     std::cout << cases - failures << '/' << cases << " tests passed\n";
     return failures == 0 ? 0 : 1;
 }

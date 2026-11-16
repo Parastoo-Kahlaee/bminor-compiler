@@ -1,48 +1,53 @@
-# Lexical specification checklist
+# Formal lexical rules
 
-This is a design checklist, not the completed formal token specification required for submission. The course language definition is needed to fill in the complete keyword/operator sets and literal details.
+The lexer is handwritten in C++ (`src/lexer.cpp`). The baseline is [Douglas Thain's textbook B-Minor, Appendix B](https://dthain.github.io/books/compiler/chapterB.pdf), selected by the user. The handout's page 8 token table supplies the required categories.
 
-## Information verified in the handout
+## Alphabet and notation
 
-The table on page 8 includes all of the following categories:
+Use ASCII for identifiers and literal contents. Comments may retain arbitrary source bytes. In the expressions below, juxtaposition means concatenation, `|` means choice, `*` means zero or more repetitions, and `+` means one or more. Quoted strings stand for literal source text. Finite spelling sets are formal definitions of regular languages as well.
 
-| Category | Verified rule or examples | Information still needed |
-| --- | --- | --- |
-| Keywords | Finite set; examples `array`, `if`, `return`; keyword match takes priority over an equal-length identifier match | Complete keyword set |
-| Identifiers | `[a-zA-Z_][a-zA-Z0-9_]*` | Any course-specific length restriction |
-| Integer literals | Decimal signed integers; examples `42`, `0`, `123` | Sign tokenization, limits, leading-zero rules |
-| Boolean literals | `true`, `false` | No additional spellings are supplied |
-| String literals | Double quoted, with escape handling; example `"hello\n"` | Full escape set, raw-newline and length rules |
-| Character literals | Single ASCII character or escape; examples `'a'`, `'\n'` | Full escape set and error boundaries |
-| Operators | Examples `+`, `<=`, `==`, `&&`; longest match required | Complete operator set |
-| Delimiters | Examples `{`, `(`, `;`, `,`, `:` | Complete delimiter set |
-| Single-line comments | Begin with `//`, continue to end of line | Behavior at line-ending variants should be documented |
-| Block comments | Begin with `/*`, end with `*/` | Nesting policy is not supplied |
-| Whitespace | Spaces, tabs, newlines; tracked for source locations | Explicit line-ending and column policy |
-| Invalid input | `INVALID` for each unknown character; report unterminated strings and block comments | Invalid escape and malformed literal recovery policy |
+Define `LETTER = [A-Za-z_]`, `DIGIT = [0-9]`, and `WS = [ \t\r\n]`. A line ends at CR, LF, CRLF, or EOF. Token spans are half-open byte ranges; locations start at line 1, column 1. A tab counts as one source column. CRLF counts as one line break; lone CR and LF also start a new line.
 
-The completed lexical document should express each accepted category formally, including delimiters and multi-character operators. A list of examples alone is insufficient.
+## Complete categories
 
-## Proposed implementation structure
+| Category | Formal definition |
+| --- | --- |
+| Identifier | `LETTER (LETTER \| DIGIT)*`, maximum 256 characters |
+| Structural/reserved keywords | Exact set: `array boolean char else for function if integer print return string void while` |
+| Boolean literal | Exact set: `true false` |
+| Integer literal | `DIGIT+` |
+| String literal | A double quote, zero to 256 string units, then a double quote |
+| Character literal | A single quote, exactly one character unit, then a single quote |
+| Operator | Exact set: `+ - * / % ^ ! ++ -- < <= > >= == != && \|\| =` |
+| Delimiter | Exact set: `( ) { } [ ] ; , :` |
+| Whitespace | `WS+` |
+| Line comment | `//` followed by zero or more bytes other than CR or LF |
+| Block comment | `/*` followed by the shortest byte sequence ending in `*/`; comments do not nest |
+| Invalid input | One otherwise unrecognized character, or one malformed/oversized lexeme described below |
+| EOF | A zero-length token at the end of the source; not a consumed character |
 
-A handwritten state-based lexer is permitted by page 7 and avoids requiring a generator. Keep a single source buffer, a cursor, and a source-location tracker. Token spans should refer back to that buffer so the lexeme can be recovered exactly.
+`true` and `false` are reserved spellings but produce boolean-literal tokens, which receive the required orange style. The other reserved words have distinct token kinds. `while` is reserved by the textbook but has no statement production in baseline B-Minor.
 
-Each token needs a kind, exact lexeme or source span, filename, starting line, and starting column. Adding byte offsets and end positions is useful for rendering and diagnostics; the handout does not explicitly require those extra fields.
+A string unit is either an unescaped ASCII character other than double quote, backslash, CR, LF, or raw NUL, or an escape. A character unit uses the same rule with single quote as its delimiter. Formally, an escape is a backslash followed by one ASCII character other than CR, LF, or raw NUL. Thus both literal categories have regular definitions using these finite character sets; their bounded lengths do not change regularity.
 
-Recognize the longest possible identifier before consulting the complete keyword and boolean tables. For example, the keyword `return` must not cause `returnValue` to be split. Prefer the longest accepted operator, and recognize comment openers before treating their slash as an arithmetic operator. Explicitly document any remaining ties.
+The textbook gives `\n` and `\0` special meanings and permits a backslash before another character to stand for that character. Accordingly, the scanner accepts `\q`, for example; it is not an invalid escape in this baseline. The lexer keeps the raw spelling instead of decoding or evaluating literals. Decoded length is counted by units: an escape counts as one character.
 
-Keep comments and whitespace available to the renderer even if the parser ignores them. Source spans over the original buffer let the parser operate on significant tokens while the highlighter preserves the full source.
+Integer signs are separate operators, with unary minus handled by the parser. This prevents `x-2` from becoming an identifier followed by a signed token and matches the textbook's unary-negation syntax. Decimal digit sequences are retained without converting to a machine integer. Numeric range, constant-expression rules, and types are deferred to semantic analysis. Hexadecimal, binary, floating-point, and scientific literals are not added.
 
-Do not convert numeric literals to machine integers merely to identify tokens. Lexical recognition and later numeric-range validation are different operations. Keep any range checks tied to the actual language definition and phase requirements.
+## Longest match and priority
 
-## Recovery obligations
+1. Consume a complete identifier spelling, then check exact reserved-word and boolean tables. `return` is a keyword; `returnValue` is one identifier.
+2. Consume all consecutive decimal digits for an integer.
+3. Recognize `//` and `/*` before the single slash operator.
+4. Test two-character operators before one-character operators. `<=` stays one token; `+++` becomes `++` followed by `+`.
+5. Within quotes or comments, process only that construct's closing/escape rules. Operator-like text there does not produce operators.
 
-An invalid-character path must report a diagnostic and advance past the character. An unterminated literal or comment must report its opening location and terminate or recover according to a documented rule; it must not enter a loop or crash. Lexical errors must not prevent the rest of the usable input from being analyzed.
+Every scan iteration consumes input. Each token stores its kind, exact source lexeme, filename, line and column, plus an end position and byte offsets. Whitespace and comments remain in the token stream; the parser skips them. Concatenating all lexemes, excluding the zero-length EOF, recovers the input exactly.
 
-For each scanning loop, identify what advances the cursor and what ends the loop. Test EOF in every state, including after an escape introducer and inside a comment. Establish and test one convention for tabs, CRLF, LF, and non-ASCII input before relying on source columns.
+## Invalid input and recovery
 
-Do not assume a byte equals a character when promising one invalid token per unknown character. Either use the course's defined ASCII input model or define how UTF-8 is decoded and diagnosed.
+Unknown characters produce `Invalid` tokens and diagnostics, then scanning resumes. A well-formed non-ASCII UTF-8 codepoint outside comments/literals is treated as one unknown character. Malformed UTF-8 is diagnosed byte by byte. Positions remain byte-based.
 
-## Required evidence
+A closed literal with invalid ASCII content, the wrong character-unit count, or excessive length becomes one invalid token. An identifier longer than 256 characters also becomes one invalid token. An unterminated quoted literal ends before the next raw newline or EOF, allowing the next line to be scanned. An unterminated block comment consumes through EOF and reports the opening location. Each diagnostic retains the malformed span and its first location.
 
-Prepare expected token records for every category, every operator spelling, keyword-prefix identifiers, adjacent operators, escaped quotes, comments containing punctuation, and several errors in the same source. Compare exact lexemes and locations, not just token counts. Include valid input after each recoverable error.
+The test suite checks exact lexemes and positions, keyword prefixes, maximal munch, line endings, length boundaries, escapes, embedded NUL, malformed literals, and continuation after errors.

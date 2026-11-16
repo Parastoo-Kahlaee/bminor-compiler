@@ -28,6 +28,7 @@ private:
     void invalid(const Location& start, const std::string& message);
     void word(const Location& start);
     void number(const Location& start);
+    void literal(const Location& start);
     void symbol(const Location& start);
 };
 
