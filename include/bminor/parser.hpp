@@ -15,6 +15,7 @@ struct ParseResult {
 class Parser {
 public:
     explicit Parser(const std::vector<Token>& tokens);
+    ParseResult parse();
     ParseResult parse_expression();
 
 private:
@@ -38,6 +39,12 @@ private:
     bool match(TokenKind kind);
     Token expect(TokenKind kind, const std::string& description);
     [[noreturn]] void fail(const std::string& message);
+    NodePtr declaration(bool global);
+    NodePtr type(bool parameter = false);
+    NodePtr initializer();
+    NodePtr block();
+    NodePtr statement();
+    NodePtr optional_expression(TokenKind stop);
     NodePtr expression();
     NodePtr assignment();
     NodePtr logical_or();

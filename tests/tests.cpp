@@ -37,6 +37,18 @@ ParseResult expression(const std::string& text) {
     return Parser(lexed.tokens).parse_expression();
 }
 
+ParseResult program(const std::string& text) {
+    return Parser(scan(text).tokens).parse();
+}
+
+void check_metadata(const Node& node) {
+    check(!node.type_annotation, "unexpected semantic type annotation");
+    check(node.span.begin.file == "test.bminor" && node.span.begin.line >= 1 &&
+          node.span.begin.column >= 1, "missing source location");
+    check(node.span.end.offset >= node.span.begin.offset, "reversed span");
+    for (const auto& child : node.children) check_metadata(*child);
+}
+
 int failures = 0;
 int cases = 0;
 
@@ -176,6 +188,53 @@ int main() {
         check(call.span.begin.column == 1 && call.children[0]->span.begin.column == 1,
               "grouped expression must begin at its opening parenthesis");
         check(!expression("f(1,)").diagnostics.empty(), "trailing comma accepted");
+    });
+
+    test("declarations, function types, arrays, and initializers", [] {
+        const auto result = program(R"bm(
+            puts: function void (s: string);
+            values: array [2] array [2] integer = {{1,2},{3,4}};
+            visit: function integer (a: array [] integer, f: function integer (n: integer)) = {
+                ch: char = '\n'; ok: boolean = true; text: string = "hello";
+                return f(a[0]);
+            }
+        )bm");
+        check(result.diagnostics.empty(), "valid declarations rejected");
+        check(result.root->children.size() == 3, "declarations missing");
+        check(result.root->children[0]->kind == NodeKind::FuncDecl &&
+              result.root->children[0]->children.size() == 2, "prototype shape");
+        check(result.root->children[1]->children[2]->kind == NodeKind::InitList,
+              "array initializer shape");
+        check_metadata(*result.root);
+    });
+
+    test("statement grammar and nearest-if else binding", [] {
+        const auto result = program(R"bm(main: function integer () = {
+            i: integer = 0;
+            if (true) if (false) print 1; else print 2;
+            for (i=0; i<3; i++) { print i, "\n"; }
+            for (;;) ;
+            print;
+            return;
+        })bm");
+        check(result.diagnostics.empty(), "valid statements rejected");
+        const auto& body = *result.root->children[0]->children[2];
+        const auto& outer = *body.children[1];
+        check(outer.children.size() == 2 && outer.children[1]->children.size() == 3,
+              "else must bind to inner if");
+        check(body.children[3]->kind == NodeKind::ForStmt &&
+              body.children[3]->children[0]->kind == NodeKind::EmptyStmt, "omitted for expressions");
+        check_metadata(*result.root);
+    });
+
+    test("phase boundary and rejected dialect extensions", [] {
+        check(program("main: function integer () = { missing(1); return true; }").diagnostics.empty(),
+              "phase one must not resolve names or type-check returns");
+        check(!program("x: void;").diagnostics.empty(), "void variable accepted");
+        check(!program("x: array [] integer;").diagnostics.empty(), "unsized variable array accepted");
+        check(!program("main: function void () = { nested: function void () = {} }").diagnostics.empty(),
+              "nested function definition accepted");
+        check(!program("main: function void () = { while(true) ; }").diagnostics.empty(), "while extension accepted");
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";
