@@ -1,0 +1,7 @@
+/build/
+/build-*/
+/generated/
+*.o
+*.obj
+*.exe
+.DS_Store
