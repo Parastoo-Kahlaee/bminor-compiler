@@ -1,0 +1,14 @@
+bad: integer = ;
+good: integer = 2;
+
+main: function void () = {
+    @;
+    broken: string = "missing closing quote
+    print "recovered after the string";
+    data: array [2] integer = {1,,2};
+    x: integer = 1
+    return;
+}
+
+after: boolean = false;
+/* missing closing comment

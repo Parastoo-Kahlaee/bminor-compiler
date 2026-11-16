@@ -1,0 +1,14 @@
+// A spelling alone cannot decide whether an identifier names a function.
+foo: function integer (x: integer) = {
+    return x + 1;
+}
+
+use: function integer (x: integer) = {
+    return (foo)(x);
+}
+
+main: function integer () = {
+    foo: integer = 3;
+    print foo, "foo(99) is only string content", use(4);
+    return 0;
+}
