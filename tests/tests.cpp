@@ -347,6 +347,27 @@ int main() {
         check(strip_ansi(errors.str()) == "@\n", "invalid source was lost");
     });
 
+    test("standalone HTML escapes source and embeds the shared palette", [] {
+        SourceFile source{"<sample&name>.bminor", "\n// <script>&\r\nx: string = \"<&>\";"};
+        const auto lexed = Lexer(source).scan();
+        const auto parsed = Parser(lexed.tokens).parse();
+        std::ostringstream out;
+        render_html(source, lexed.tokens, classify(lexed.tokens, parsed.root.get(), {}), out);
+        const auto html = out.str();
+        check(html.find("<pre class=\"source\"><code>\n") != std::string::npos,
+              "leading source newline must follow a code element inside pre");
+        check(html.find("&lt;script&gt;&amp;") != std::string::npos &&
+              html.find("&#13;\n") != std::string::npos, "comment or CRLF not escaped");
+        check(html.find("&lt;sample&amp;name&gt;.bminor") != std::string::npos, "filename not escaped");
+        check(html.find("<script>") == std::string::npos && html.find("<link") == std::string::npos,
+              "output must be standalone and free of injected markup");
+        check(html.find(".num { color: #e99b56;") != std::string::npos, "orange numeric palette missing");
+        check(html.find(".comment { color: #808080; font-style: italic;") != std::string::npos,
+              "comment style missing");
+        check(html.find(".error { color: #f44747; text-decoration: underline;") != std::string::npos,
+              "error style missing");
+    });
+
     std::cout << cases - failures << '/' << cases << " tests passed\n";
     return failures == 0 ? 0 : 1;
 }
