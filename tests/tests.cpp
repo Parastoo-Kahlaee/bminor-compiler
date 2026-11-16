@@ -2,6 +2,7 @@
 #include "bminor/token.hpp"
 #include "bminor/lexer.hpp"
 #include "bminor/ast.hpp"
+#include "bminor/parser.hpp"
 
 #include <functional>
 #include <iostream>
@@ -28,6 +29,12 @@ std::vector<Token> significant(const LexResult& result) {
         if (!is_trivia(token.kind) && token.kind != TokenKind::End) tokens.push_back(token);
     }
     return tokens;
+}
+
+ParseResult expression(const std::string& text) {
+    const auto lexed = scan(text);
+    check(lexed.diagnostics.empty(), "expression has lexical errors");
+    return Parser(lexed.tokens).parse_expression();
 }
 
 int failures = 0;
@@ -135,6 +142,40 @@ int main() {
         dump_ast(*root, out);
         check(out.str().find("IntegerLiteral \"12\" @\"tree.bminor\":4:2 type=null") != std::string::npos,
               "AST dump lost location or literal value");
+    });
+
+    test("expression precedence and left associativity", [] {
+        const auto result = expression("a-b-c*d");
+        check(result.root && result.diagnostics.empty(), "expression rejected");
+        const auto& node = *result.root;
+        check(node.text == "-" && node.children[0]->text == "-" && node.children[1]->text == "*",
+              "expected (a-b)-(c*d)");
+        const auto logic = expression("a+b<c&&d||e");
+        check(logic.root->text == "||" && logic.root->children[0]->text == "&&" &&
+              logic.root->children[0]->children[0]->text == "<", "logical precedence");
+    });
+
+    test("assignment, exponentiation, and unary precedence", [] {
+        const auto assigned = expression("a=b=2^3^4");
+        check(assigned.root && assigned.root->children[1]->kind == NodeKind::AssignExpr,
+              "assignment must be right associative");
+        const auto& power = *assigned.root->children[1]->children[1];
+        check(power.text == "^" && power.children[1]->text == "^", "power must associate right");
+        const auto negated = expression("-2^2");
+        check(negated.root->text == "^" && negated.root->children[0]->kind == NodeKind::UnaryExpr,
+              "unary precedence must follow the baseline table");
+    });
+
+    test("calls, indexing, grouping, and postfix AST positions", [] {
+        const auto result = expression("(f)(a[2], 3)++");
+        check(result.root && result.diagnostics.empty(), "postfix expression rejected");
+        const auto& call = *result.root->children[0];
+        check(result.root->kind == NodeKind::PostfixExpr && call.kind == NodeKind::CallExpr,
+              "call/postfix shape");
+        check(call.children[1]->kind == NodeKind::IndexExpr, "index shape");
+        check(call.span.begin.column == 1 && call.children[0]->span.begin.column == 1,
+              "grouped expression must begin at its opening parenthesis");
+        check(!expression("f(1,)").diagnostics.empty(), "trailing comma accepted");
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";
