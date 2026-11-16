@@ -6,7 +6,7 @@ BUILD ?= build
 LIB_SOURCES := $(filter-out src/main.cpp,$(wildcard src/*.cpp))
 LIB_OBJECTS := $(patsubst src/%.cpp,$(BUILD)/%.o,$(LIB_SOURCES))
 
-.PHONY: all test clean
+.PHONY: all test sanitize clean
 all: $(BUILD)/bminor
 
 $(BUILD)/bminor: $(LIB_OBJECTS) $(BUILD)/main.o
@@ -25,6 +25,9 @@ $(BUILD)/tests.o: tests/tests.cpp
 
 test: $(BUILD)/tests
 	./$(BUILD)/tests
+
+sanitize:
+	$(MAKE) BUILD=build-sanitize CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" all test
 
 clean:
 	rm -rf $(BUILD)

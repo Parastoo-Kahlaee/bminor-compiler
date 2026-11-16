@@ -1,0 +1,36 @@
+name: Phase 1 checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run C++ tests
+        run: make -j2 CXX="${{ matrix.compiler }}" all test
+      - name: Check valid examples and HTML export
+        run: |
+          ./build/bminor --check examples/all_features.bminor
+          ./build/bminor --check examples/name_roles.bminor
+          ./build/bminor --format html examples/all_features.bminor -o build/example.html
+      - name: Confirm source errors use exit code one
+        run: |
+          if ./build/bminor --check examples/errors.bminor; then
+            echo "The invalid example unexpectedly passed"
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run address and undefined-behavior checks
+        run: make -j2 sanitize
