@@ -4,6 +4,7 @@
 #include "bminor/ast.hpp"
 #include "bminor/parser.hpp"
 #include "bminor/highlight.hpp"
+#include "bminor/render.hpp"
 
 #include <functional>
 #include <iostream>
@@ -49,6 +50,20 @@ void check_metadata(const Node& node) {
           node.span.begin.column >= 1, "missing source location");
     check(node.span.end.offset >= node.span.begin.offset, "reversed span");
     for (const auto& child : node.children) check_metadata(*child);
+}
+
+std::string strip_ansi(const std::string& text) {
+    std::string plain;
+    for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '\x1b' && i + 1 < text.size() && text[i + 1] == '[') {
+            const auto end = text.find('m', i + 2);
+            check(end != std::string::npos, "unterminated ANSI sequence");
+            i = end + 1;
+        } else {
+            plain += text[i++];
+        }
+    }
+    return plain;
 }
 
 int failures = 0;
@@ -313,6 +328,23 @@ int main() {
         Diagnostic error{names.tokens[0].span, "parser", "example"};
         check(classify(names.tokens, tree.root.get(), {error})[0] == Style::Error,
               "error styling must override AST function styling");
+    });
+
+    test("ANSI rendering preserves bytes and required text styles", [] {
+        const std::string source = "// comment\r\n\tf: function void () = { f(); print 42,true,'a',\"<&>\"; }";
+        const auto lexed = scan(source);
+        const auto parsed = Parser(lexed.tokens).parse();
+        const auto styles = classify(lexed.tokens, parsed.root.get(), parsed.diagnostics);
+        std::ostringstream out;
+        render_ansi(lexed.tokens, styles, out);
+        check(strip_ansi(out.str()) == source, "ANSI changed whitespace, CRLF, or final-newline state");
+        check(out.str().find("\x1b[0;3;38;2;128;128;128") != std::string::npos, "comment italic missing");
+        check(out.str().find("\x1b[0;1;38;2;86;156;214") != std::string::npos, "keyword bold blue missing");
+        const auto invalid = scan("@\n");
+        std::ostringstream errors;
+        render_ansi(invalid.tokens, classify(invalid.tokens, nullptr, invalid.diagnostics), errors);
+        check(errors.str().find("\x1b[0;4;38;2;244;71;71") != std::string::npos, "red underline missing");
+        check(strip_ansi(errors.str()) == "@\n", "invalid source was lost");
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";
