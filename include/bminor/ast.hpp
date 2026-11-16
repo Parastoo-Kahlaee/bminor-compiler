@@ -21,6 +21,7 @@ struct Node {
     Span span;
     std::string text;
     std::optional<std::string> type_annotation;
+    std::size_t height = 1;
     std::vector<std::unique_ptr<Node>> children;
 
     Node(NodeKind kind, Span span, std::string text = {});

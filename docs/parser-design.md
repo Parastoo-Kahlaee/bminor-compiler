@@ -81,6 +81,6 @@ Recovery tracks braces already consumed since the failed attempt. This prevents 
 
 Completed later nodes are retained in a partial program tree. An incomplete construct can be discarded; recovery is best-effort, not a repair algorithm. EOF terminates recovery. Invalid lexical regions remain in the original token stream and can still be rendered.
 
-Recursive nesting is guarded at 256 active parser recursion entries, and a binary/access/postfix suffix loop permits up to 256 links at its level. Oversized constructs receive diagnostics and recovery rather than exhausting the call stack. Those are documented resource limits, not additional language features.
+A cached node height also bounds total AST depth to 256, so combining several individually short operator chains cannot create an unsafe tree. Recursive nesting is guarded at 256 active parser recursion entries, and a binary/access/postfix suffix loop permits up to 256 links at its level. Oversized constructs receive diagnostics and recovery rather than exhausting the call stack. Those are documented resource limits, not additional language features.
 
 The tests cover several independent errors, missing semicolons before `return`, broken initializer lists, stray braces, deep expressions, long chains, and a deterministic malformed-input sweep.

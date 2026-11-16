@@ -50,12 +50,18 @@ void Parser::fail(const std::string& message) {
     throw ParseError{};
 }
 
+void Parser::append(Node& parent, NodePtr child) {
+    if (child->height >= depth_limit) fail("AST nesting limit exceeded");
+    parent.height = std::max(parent.height, child->height + 1);
+    parent.children.push_back(std::move(child));
+}
+
 ParseResult Parser::parse() {
     auto root = std::make_unique<Node>(NodeKind::Program, current().span);
     while (current().kind != TokenKind::End) {
         const auto start = next_;
         try {
-            root->children.push_back(declaration(true));
+            append(*root, declaration(true));
         } catch (const ParseError&) {
             synchronize(false, start);
         }
@@ -98,24 +104,24 @@ NodePtr Parser::type(bool parameter) {
     if (is_type_name(start.kind) && start.kind != TokenKind::KwVoid) return node;
     if (start.kind == TokenKind::KwArray) {
         expect(TokenKind::LeftBracket, "'[' after array");
-        if (current().kind != TokenKind::RightBracket) node->children.push_back(expression());
+        if (current().kind != TokenKind::RightBracket) append(*node, expression());
         else if (!parameter) fail("array size is required outside a parameter type");
         expect(TokenKind::RightBracket, "']' after array size");
-        node->children.push_back(type(parameter));
+        append(*node, type(parameter));
     } else if (start.kind == TokenKind::KwFunction) {
         if (!is_type_name(current().kind)) fail("expected a scalar or void function return type");
         const Token result = take();
-        node->children.push_back(std::make_unique<Node>(NodeKind::Type, result.span, result.lexeme));
+        append(*node, std::make_unique<Node>(NodeKind::Type, result.span, result.lexeme));
         expect(TokenKind::LeftParen, "'(' before parameters");
         if (current().kind != TokenKind::RightParen) {
             do {
                 const Token name = expect(TokenKind::Identifier, "parameter name");
                 auto param = std::make_unique<Node>(NodeKind::Param, name.span);
-                param->children.push_back(std::make_unique<Node>(NodeKind::Identifier, name.span, name.lexeme));
+                append(*param, std::make_unique<Node>(NodeKind::Identifier, name.span, name.lexeme));
                 expect(TokenKind::Colon, "':' after parameter name");
-                param->children.push_back(type(true));
+                append(*param, type(true));
                 param->span.end = param->children.back()->span.end;
-                node->children.push_back(std::move(param));
+                append(*node, std::move(param));
             } while (match(TokenKind::Comma));
         }
         expect(TokenKind::RightParen, "')' after parameters");
@@ -133,17 +139,17 @@ NodePtr Parser::declaration(bool global) {
     auto declared_type = type();
     const bool function = declared_type->text == "function";
     auto node = std::make_unique<Node>(function ? NodeKind::FuncDecl : NodeKind::VarDecl, name.span);
-    node->children.push_back(std::make_unique<Node>(NodeKind::Identifier, name.span, name.lexeme));
-    node->children.push_back(std::move(declared_type));
+    append(*node, std::make_unique<Node>(NodeKind::Identifier, name.span, name.lexeme));
+    append(*node, std::move(declared_type));
     if (function) {
         if (match(TokenKind::Assign)) {
             if (!global) fail("function definitions cannot be nested");
-            node->children.push_back(block());
+            append(*node, block());
         } else {
             expect(TokenKind::Semicolon, "';' after function prototype");
         }
     } else {
-        if (match(TokenKind::Assign)) node->children.push_back(initializer());
+        if (match(TokenKind::Assign)) append(*node, initializer());
         expect(TokenKind::Semicolon, "';' after declaration");
     }
     node->span.end = tokens_[next_ - 1].span.end;
@@ -155,7 +161,7 @@ NodePtr Parser::initializer() {
     if (current().kind != TokenKind::LeftBrace) return expression();
     auto node = std::make_unique<Node>(NodeKind::InitList, take().span);
     if (current().kind != TokenKind::RightBrace) {
-        do { node->children.push_back(initializer()); } while (match(TokenKind::Comma));
+        do { append(*node, initializer()); } while (match(TokenKind::Comma));
     }
     node->span.end = expect(TokenKind::RightBrace, "'}' after initializer list").span.end;
     return node;
@@ -168,7 +174,7 @@ NodePtr Parser::block() {
     while (current().kind != TokenKind::RightBrace && current().kind != TokenKind::End) {
         const auto start = next_;
         try {
-            node->children.push_back(statement());
+            append(*node, statement());
         } catch (const ParseError&) {
             synchronize(true, start);
         }
@@ -193,34 +199,34 @@ NodePtr Parser::statement() {
     if (match(TokenKind::KwIf)) {
         node = std::make_unique<Node>(NodeKind::IfStmt, start.span);
         expect(TokenKind::LeftParen, "'(' after if");
-        node->children.push_back(expression());
+        append(*node, expression());
         expect(TokenKind::RightParen, "')' after condition");
-        node->children.push_back(statement());
-        if (match(TokenKind::KwElse)) node->children.push_back(statement());
+        append(*node, statement());
+        if (match(TokenKind::KwElse)) append(*node, statement());
     } else if (match(TokenKind::KwFor)) {
         node = std::make_unique<Node>(NodeKind::ForStmt, start.span);
         expect(TokenKind::LeftParen, "'(' after for");
-        node->children.push_back(optional_expression(TokenKind::Semicolon));
+        append(*node, optional_expression(TokenKind::Semicolon));
         expect(TokenKind::Semicolon, "';' after for initializer");
-        node->children.push_back(optional_expression(TokenKind::Semicolon));
+        append(*node, optional_expression(TokenKind::Semicolon));
         expect(TokenKind::Semicolon, "';' after for condition");
-        node->children.push_back(optional_expression(TokenKind::RightParen));
+        append(*node, optional_expression(TokenKind::RightParen));
         expect(TokenKind::RightParen, "')' after for step");
-        node->children.push_back(statement());
+        append(*node, statement());
     } else if (match(TokenKind::KwReturn)) {
         node = std::make_unique<Node>(NodeKind::ReturnStmt, start.span);
-        if (current().kind != TokenKind::Semicolon) node->children.push_back(expression());
+        if (current().kind != TokenKind::Semicolon) append(*node, expression());
         expect(TokenKind::Semicolon, "';' after return");
     } else if (match(TokenKind::KwPrint)) {
         node = std::make_unique<Node>(NodeKind::PrintStmt, start.span);
         if (current().kind != TokenKind::Semicolon) {
-            do { node->children.push_back(expression()); } while (match(TokenKind::Comma));
+            do { append(*node, expression()); } while (match(TokenKind::Comma));
         }
         expect(TokenKind::Semicolon, "';' after print");
     } else {
         if (start.kind == TokenKind::KwWhile) fail("while is reserved; use a for statement in baseline B-Minor");
         node = std::make_unique<Node>(NodeKind::ExprStmt, start.span);
-        node->children.push_back(expression());
+        append(*node, expression());
         expect(TokenKind::Semicolon, "';' after expression");
     }
     node->span.end = tokens_[next_ - 1].span.end;
@@ -240,8 +246,8 @@ ParseResult Parser::parse_expression() {
 
 NodePtr Parser::join(NodeKind kind, const Token& op, NodePtr left, NodePtr right) {
     auto node = std::make_unique<Node>(kind, Span{left->span.begin, right->span.end}, op.lexeme);
-    node->children.push_back(std::move(left));
-    node->children.push_back(std::move(right));
+    append(*node, std::move(left));
+    append(*node, std::move(right));
     return node;
 }
 
@@ -294,7 +300,7 @@ NodePtr Parser::unary() {
     const Token op = take();
     auto value = unary();
     auto node = std::make_unique<Node>(NodeKind::UnaryExpr, Span{op.span.begin, value->span.end}, op.lexeme);
-    node->children.push_back(std::move(value));
+    append(*node, std::move(value));
     return node;
 }
 
@@ -305,7 +311,7 @@ NodePtr Parser::postfix() {
         if (++count > depth_limit) fail("postfix chain limit exceeded");
         const Token op = take();
         auto node = std::make_unique<Node>(NodeKind::PostfixExpr, Span{value->span.begin, op.span.end}, op.lexeme);
-        node->children.push_back(std::move(value));
+        append(*node, std::move(value));
         value = std::move(node);
     }
     return value;
@@ -319,14 +325,14 @@ NodePtr Parser::access() {
         const Token open = take();
         const bool call = open.kind == TokenKind::LeftParen;
         auto node = std::make_unique<Node>(call ? NodeKind::CallExpr : NodeKind::IndexExpr, value->span);
-        node->children.push_back(std::move(value));
+        append(*node, std::move(value));
         if (call) {
             if (current().kind != TokenKind::RightParen) {
-                do { node->children.push_back(expression()); } while (match(TokenKind::Comma));
+                do { append(*node, expression()); } while (match(TokenKind::Comma));
             }
             node->span.end = expect(TokenKind::RightParen, "')' after arguments").span.end;
         } else {
-            node->children.push_back(expression());
+            append(*node, expression());
             node->span.end = expect(TokenKind::RightBracket, "']' after index").span.end;
         }
         value = std::move(node);
@@ -346,7 +352,7 @@ NodePtr Parser::primary() {
     case TokenKind::LeftParen: {
         take();
         auto node = std::make_unique<Node>(NodeKind::GroupExpr, token.span);
-        node->children.push_back(expression());
+        append(*node, expression());
         node->span.end = expect(TokenKind::RightParen, "')' after expression").span.end;
         return node;
     }

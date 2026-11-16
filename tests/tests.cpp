@@ -368,6 +368,18 @@ int main() {
               "error style missing");
     });
 
+    test("combined expression levels cannot create an unbounded AST", [] {
+        std::string nested = "1";
+        for (int level = 0; level < 20; ++level) {
+            nested = '(' + nested + ')';
+            for (int link = 0; link < 80; ++link) nested += "+1";
+        }
+        const auto result = program("x: integer = " + nested + "; after: integer;");
+        check(!result.diagnostics.empty(), "total AST depth must be bounded");
+        check(result.root->children.size() == 1 &&
+              result.root->children[0]->children[0]->text == "after", "depth error must recover");
+    });
+
     std::cout << cases - failures << '/' << cases << " tests passed\n";
     return failures == 0 ? 0 : 1;
 }
