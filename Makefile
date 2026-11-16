@@ -1,0 +1,32 @@
+CXX ?= g++
+CPPFLAGS += -Iinclude
+CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wextra -Wpedantic
+BUILD ?= build
+
+LIB_SOURCES := $(filter-out src/main.cpp,$(wildcard src/*.cpp))
+LIB_OBJECTS := $(patsubst src/%.cpp,$(BUILD)/%.o,$(LIB_SOURCES))
+
+.PHONY: all test clean
+all: $(BUILD)/bminor
+
+$(BUILD)/bminor: $(LIB_OBJECTS) $(BUILD)/main.o
+	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD)/tests: $(LIB_OBJECTS) $(BUILD)/tests.o
+	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD)/%.o: src/%.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+$(BUILD)/tests.o: tests/tests.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+test: $(BUILD)/tests
+	./$(BUILD)/tests
+
+clean:
+	rm -rf $(BUILD)
+
+-include $(wildcard $(BUILD)/*.d)
