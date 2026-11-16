@@ -52,13 +52,43 @@ void Parser::fail(const std::string& message) {
 
 ParseResult Parser::parse() {
     auto root = std::make_unique<Node>(NodeKind::Program, current().span);
-    try {
-        while (current().kind != TokenKind::End) root->children.push_back(declaration(true));
-    } catch (const ParseError&) {
-        // Recovery at declaration and statement boundaries is added separately.
+    while (current().kind != TokenKind::End) {
+        const auto start = next_;
+        try {
+            root->children.push_back(declaration(true));
+        } catch (const ParseError&) {
+            synchronize(false, start);
+        }
     }
     root->span.end = current().span.end;
     return {std::move(root), std::move(diagnostics_)};
+}
+
+void Parser::synchronize(bool in_block, std::size_t attempt_start) {
+    std::size_t braces = 0;
+    for (std::size_t i = attempt_start; i < next_; ++i) {
+        if (tokens_[i].kind == TokenKind::LeftBrace) ++braces;
+        if (tokens_[i].kind == TokenKind::RightBrace && braces > 0) --braces;
+    }
+    while (current().kind != TokenKind::End) {
+        const auto kind = current().kind;
+        if (braces == 0) {
+            if (kind == TokenKind::RightBrace) {
+                if (!in_block) take();
+                return;
+            }
+            if (match(TokenKind::Semicolon)) return;
+            if (next_ > attempt_start) {
+                if (kind == TokenKind::Identifier && current(1).kind == TokenKind::Colon) return;
+                if (in_block && (kind == TokenKind::KwIf || kind == TokenKind::KwFor ||
+                    kind == TokenKind::KwReturn || kind == TokenKind::KwPrint ||
+                    kind == TokenKind::LeftBrace)) return;
+            }
+        }
+        if (kind == TokenKind::LeftBrace) ++braces;
+        if (kind == TokenKind::RightBrace && braces > 0) --braces;
+        take();
+    }
 }
 
 NodePtr Parser::type(bool parameter) {
@@ -135,8 +165,14 @@ NodePtr Parser::block() {
     DepthGuard guard(*this);
     auto node = std::make_unique<Node>(NodeKind::BlockStmt,
                                      expect(TokenKind::LeftBrace, "'{' before block").span);
-    while (current().kind != TokenKind::RightBrace && current().kind != TokenKind::End)
-        node->children.push_back(statement());
+    while (current().kind != TokenKind::RightBrace && current().kind != TokenKind::End) {
+        const auto start = next_;
+        try {
+            node->children.push_back(statement());
+        } catch (const ParseError&) {
+            synchronize(true, start);
+        }
+    }
     node->span.end = expect(TokenKind::RightBrace, "'}' after block").span.end;
     return node;
 }

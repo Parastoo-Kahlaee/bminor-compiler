@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <sstream>
+#include <random>
 
 using namespace bminor;
 
@@ -235,6 +236,48 @@ int main() {
         check(!program("main: function void () = { nested: function void () = {} }").diagnostics.empty(),
               "nested function definition accepted");
         check(!program("main: function void () = { while(true) ; }").diagnostics.empty(), "while extension accepted");
+    });
+
+    test("panic recovery keeps later statements and declarations", [] {
+        const auto result = program(R"bm(} @
+            bad: integer = ; good: integer = 2;
+            main: function void () = {
+                x: integer = 1
+                return;
+                y: array [2] integer = {1,,2};
+                print "still here";
+            }
+            after: boolean = true;
+        )bm");
+        check(result.diagnostics.size() >= 4, "independent syntax errors not reported");
+        check(result.root->children.size() == 3, "lost valid declarations after recovery");
+        check(result.root->children[0]->children[0]->text == "good" &&
+              result.root->children[2]->children[0]->text == "after", "declaration boundaries");
+        const auto& body = *result.root->children[1]->children[2];
+        check(body.children.size() == 2 && body.children[0]->kind == NodeKind::ReturnStmt &&
+              body.children[1]->kind == NodeKind::PrintStmt, "initializer brace confused block recovery");
+    });
+
+    test("deep and long expressions report limits and continue", [] {
+        const auto result = program("main: function void () = { print " + std::string(2000, '(') +
+            "1" + std::string(2000, ')') + "; return; } after: integer;");
+        check(!result.diagnostics.empty() && result.root->children.size() == 2, "depth recovery failed");
+        check(result.root->children[0]->children[2]->children.back()->kind == NodeKind::ReturnStmt,
+              "lost later return");
+        std::string chain = "1";
+        for (int i = 0; i < 2000; ++i) chain += "+1";
+        check(!expression(chain).diagnostics.empty(), "unbounded operator chain accepted");
+    });
+
+    test("deterministic malformed-input sweep terminates", [] {
+        std::mt19937 random(40243);
+        const std::string alphabet = "abc012:;(){}[],=+-*/!&|\"' \n@";
+        for (int i = 0; i < 400; ++i) {
+            std::string input;
+            for (int j = 0; j < 150; ++j) input += alphabet[random() % alphabet.size()];
+            const auto result = program(input);
+            check(result.root != nullptr, "program recovery must return a tree");
+        }
     });
 
     std::cout << cases - failures << '/' << cases << " tests passed\n";

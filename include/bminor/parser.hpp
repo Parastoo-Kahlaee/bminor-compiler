@@ -39,6 +39,7 @@ private:
     bool match(TokenKind kind);
     Token expect(TokenKind kind, const std::string& description);
     [[noreturn]] void fail(const std::string& message);
+    void synchronize(bool in_block, std::size_t attempt_start);
     NodePtr declaration(bool global);
     NodePtr type(bool parameter = false);
     NodePtr initializer();

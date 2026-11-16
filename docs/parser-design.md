@@ -1,47 +1,86 @@
 # Parser and AST design
 
-## Strategy proposal
+The parser is handwritten recursive descent in `src/parser.cpp`. The complete accepted syntax is in [grammar.ebnf](grammar.ebnf); [language.md](language.md) identifies the selected baseline and explicit choices. Tokens are copied without whitespace/comments for parsing, while the original token stream remains available for rendering.
 
-Recursive descent with explicit expression-precedence levels is a suitable candidate for phase 1. The handout permits LL(1)/LL(k) and LR(1)/LALR(1); it does not mandate a particular strategy. Finalize the choice only after checking the actual course grammar.
+## Predictive decisions and grammar compatibility
 
-A complete B-Minor grammar cannot be extracted from these two PDFs alone. Page 11 presents a C grammar as a notation example and explicitly asks students to derive the B-Minor grammar themselves. The appendix teaches the notation. Neither should be copied as the target grammar.
+No production has direct or indirect left recursion. Binary levels use loops, and assignment, power, and unary operators recurse only after consuming their operator. Calls and indexes use suffix loops after a primary has been consumed. Type recursion consumes `array` or `function` before descending.
 
-## Work needed before calling the grammar complete
+Let `E` be the expression-start set: identifier, integer/boolean/string/character literal, `(`, `-`, or `!`. These are the relevant FIRST/FOLLOW and lookahead decisions:
 
-1. Obtain the course language definition and representative course examples.
-2. Enumerate declarations, types, statements, expressions, function syntax, array syntax, and all supported literal forms.
-3. Write a BNF or EBNF production for every syntactic form. Quote literal punctuation so braces, brackets, and choice symbols are distinguishable from EBNF notation.
-4. Record precedence and associativity for every operator, including assignment, unary operators, calls, indexing, and any postfix operators the course language defines.
-5. Check every named nonterminal has a definition and every terminal has a lexical rule.
-6. Analyze direct and indirect left recursion; remove it for recursive descent.
-7. Calculate FIRST and FOLLOW information, including nullable productions, and document predictive conflicts or the bounded lookahead used to resolve them.
-8. Resolve ambiguity explicitly, such as the ownership of an `else` if the language has it.
-9. Match each implemented parsing function to the grammar and test both accepted and rejected forms.
+| Decision | FIRST / selection | FOLLOW or stopping tokens |
+| --- | --- | --- |
+| Program declaration | identifier | EOF |
+| Scalar / array / function type | Four scalar keywords / `array` / `function`, disjoint | `=`, `;`, `,`, `)`, or the parameter `(` after a function return type |
+| Optional parameter list | identifier | `)` selects the empty list |
+| Optional array parameter dimension | `E` | `]` selects the empty dimension |
+| Variable initializer | `=` selects an initializer | `;` selects no initializer |
+| Initializer | `{` selects a list; `E` selects an expression | `,`, `}`, `;` |
+| Declaration versus identifier expression in a statement | identifier plus `:` versus identifier plus another token | Uses two significant tokens, not one |
+| Other statement alternatives | `{`, `if`, `for`, `return`, `print`, `;`, or `E` | Block `}`, EOF, next statement, or `else` |
+| Optional return/print expression | `E` | `;` selects empty |
+| Optional for expressions | `E` | `;` or `)` selects empty for that slot |
+| Primary | identifier, each literal kind, or `(`, disjoint | Access/postfix/binary suffixes or an expression terminator |
+| Optional call arguments | `E` | `)` selects empty |
+| Expression completion | Consume operators owned by the current level | `;`, `,`, `)`, `]`, `}`, EOF, or an operator handled by an enclosing level |
 
-Repetition is often useful when removing left recursion at a binary-expression level. That syntactic rewrite must preserve the intended AST associativity. Right-associative operators require their own handling. Do not claim the entire grammar is LL(1) merely because its expression rules have no direct left recursion.
+The optional `else` has the usual FIRST/FOLLOW conflict: `else` can follow a nested statement and begin the optional branch. `statement()` explicitly consumes it for the nearest unmatched `if`. This disambiguation plus the two-token declaration decision means the implementation is predictive recursive descent with limited lookahead; it is not described as a conflict-free LL(1) grammar.
 
-## AST contract from page 12
+Function declarations are factored after their parsed type. A direct `function` type permits a prototype semicolon or, at global level, `=` followed by a block. A value type permits an optional value/list initializer followed by a semicolon. Local function definitions are rejected. `void` is accepted only while reading a function return type, and unsized arrays only while reading parameter types.
 
-Every node must retain the line and column of its first token. Carrying the filename and a full source span as well is a proposed convenience, not an additional quoted requirement.
+## Expression precedence
 
-Every node must have a field for type information. It may be null in phase 1. A nullable annotation is not an instruction to implement a type checker.
+Highest to lowest:
 
-Literals and identifiers are leaves. Internal nodes describe syntax; the handout names `CallExpr`, `FuncDecl`, `IfStmt`, `BinaryExpr`, and `ReturnStmt` as examples. Add other node kinds based on the actual language grammar rather than limiting the parser to these examples.
+| Level | Operators/forms | Associativity |
+| --- | --- | --- |
+| Primary/access | Literals, names, grouping, calls, indexes | Repeated access suffixes left to right |
+| Postfix | `++`, `--` | Left |
+| Unary | `-`, `!` | Right |
+| Power | `^` | Right |
+| Multiplicative | `*`, `/`, `%` | Left |
+| Additive | `+`, `-` | Left |
+| Comparison | `<`, `<=`, `>`, `>=`, `==`, `!=` | Left |
+| Logical and | `&&` | Left |
+| Logical or | `\|\|` | Left |
+| Assignment | `=` | Right |
 
-Keep function declarations' name tokens and call expressions' callee nodes accessible to the highlighter. Record source spans at construction time, including the beginning of an entire expression, rather than approximating positions during rendering.
+This follows the baseline's grouped comparison level and unary-before-power order. Right-associative power is an explicit choice. The tests verify AST structure for these decisions, rather than only checking whether parsing succeeds. Assignment targets and operand types are semantic questions deferred to later phases.
 
-Tree ownership should be explicit. For a C++ implementation, unique ownership of child nodes is a reasonable design candidate. Use the representation that the student can explain and extend in subsequent phases.
+## AST representation
 
-## Panic-mode recovery from page 13
+`Node` in `include/bminor/ast.hpp` holds a kind, half-open source span, optional textual value, nullable type annotation, and uniquely owned children. All semantic annotations remain null in phase 1. Locations use the first token of the entire construct; `GroupExpr` preserves the opening-parenthesis position rather than silently using the inner expression's position.
 
-Report an unexpected token with its location and the expected syntactic category. Skip input until a synchronization point appropriate to the current context; the handout suggests semicolon, closing brace, `if`, and `return`.
+Child order is consistent:
 
-Specify whether a synchronization token is consumed. In particular, a closing brace belonging to the enclosing block should remain available to that block's parser. At top level, a stray closing brace still needs a path that advances the parser.
+| Node | Children |
+| --- | --- |
+| Program / block | Declarations or statements in source order |
+| Variable/function declaration | Identifier leaf, declared type, optional initializer or function body |
+| Scalar type | None; type spelling is stored as text |
+| Array type | Optional dimension expression, then element type |
+| Function type | Return type, then parameters |
+| Parameter | Identifier leaf, declared type |
+| If | Condition, then statement, optional else statement |
+| For | Initializer, condition, step, body; absent expressions use `EmptyStmt` placeholders at their delimiters |
+| Return / print / expression statement | Zero or more relevant expressions |
+| Assignment / binary | Left operand, right operand; operator in text |
+| Unary / postfix / grouping | Operand |
+| Call | Callee, then arguments |
+| Index | Base, index expression |
+| Initializer list | Elements, including nested lists |
+| Literal / identifier | None; exact spelling in text |
 
-Every parser loop needs a progress guarantee: consume input, complete a construct, or return control to an enclosing parser. Recovering repeatedly at the same token can otherwise cause an infinite loop. Reaching EOF must end recovery.
+`dump_ast` prints kind, text, filename/line/column, and `type=null`, making the required metadata inspectable during examination.
 
-Preserve valid later declarations and statements after errors. The highlighter should fall back to lexical categories for source regions with no usable AST. An optional error-node representation can preserve damaged regions, but the handout does not prescribe one.
+## Panic-mode recovery
 
-## Phase boundary
+A syntax error records the offending token's span and throws an internal `ParseError` to a declaration or block-statement boundary. `synchronize` then skips to a semicolon, an enclosing closing brace, a declaration start, or (inside a block) `if`, `for`, `return`, `print`, or an opening block.
 
-Recognizing that a token is the name in a function declaration or the callee of a syntactic call does not require a symbol table. Resolving arbitrary identifiers to declarations or proving their types does. Keep that semantic work for later phases.
+Recovery tracks braces already consumed since the failed attempt. This prevents an initializer-list closing brace from being mistaken for the end of the surrounding function. At a block's own closing brace, recovery returns without consuming it; the block parser owns that delimiter. At global level, a stray closing brace is consumed. A boundary is reused only after the failed attempt has made progress, so the parser cannot repeatedly fail at the same unchanged token.
+
+Completed later nodes are retained in a partial program tree. An incomplete construct can be discarded; recovery is best-effort, not a repair algorithm. EOF terminates recovery. Invalid lexical regions remain in the original token stream and can still be rendered.
+
+Recursive nesting is guarded at 256 active parser recursion entries, and a binary/access/postfix suffix loop permits up to 256 links at its level. Oversized constructs receive diagnostics and recovery rather than exhausting the call stack. Those are documented resource limits, not additional language features.
+
+The tests cover several independent errors, missing semicolons before `return`, broken initializer lists, stray braces, deep expressions, long chains, and a deterministic malformed-input sweep.
