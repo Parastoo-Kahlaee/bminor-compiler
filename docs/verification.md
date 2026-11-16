@@ -1,57 +1,66 @@
-# Verification and examination plan
+# Verification and examination preparation
 
-These are planned checks. No compiler implementation exists in this repository yet, so none of the following is reported as passing.
+## Results
 
-## Build and portability
+The phase 1 implementation was checked locally with GCC 14.2.0 and Chromium 156.0.8078.79. The GitHub Actions workflow also passed its GCC, Clang, and sanitizer jobs on code revision `1794206` (the following handoff change updates documentation only).
 
-Use a documented C++ standard and a reproducible build command with standard tools. Keep generated files out of source control. Compile with useful warnings. When available, a second compiler and address/undefined-behavior sanitizers can expose portability and memory errors; these are recommended checks, not handout requirements.
+| Check | Result |
+| --- | --- |
+| C++ build with `-Wall -Wextra -Wpedantic` | Passed without warnings |
+| `make test` | 22/22 cases passed |
+| `make sanitize` | 22/22 cases passed with address and undefined-behavior sanitizers; no reports |
+| Deterministic malformed-input sweep inside the suite | 400 inputs completed |
+| Additional CLI checks during development | 24 passed |
+| Additional offline Chromium checks during development | 21 passed; page JavaScript disabled |
+| GitHub Actions | GCC, Clang, and sanitizer jobs passed |
 
-The verification executable should also be C++ if it forms part of the delivered project. The handout requires all core code in C++ and does not require a web framework, parser generator, JavaScript, or external package.
+[Recorded CI run](https://github.com/Parastoo-Kahlaee/bminor-compiler/actions/runs/43934210951).
 
-## Acceptance matrix
+The C++ tests and CI workflow are checked into this repository. The additional CLI and browser checks were run as development verification scripts in the working environment; their results are recorded here rather than claiming they are part of `make test`.
 
-| Area | Test inputs | What to verify |
-| --- | --- | --- |
-| Token kinds | Every keyword, operator, delimiter, literal, comment, and whitespace form in the course specification | Exact kind and lexeme; no omitted categories |
-| Longest match | Multi-character operators next to shorter ones; comment opener versus slash; keyword-prefix identifiers | Single correct token for the longest accepted spelling |
-| Source positions | Several lines, indentation, tabs, comments, escaped characters, EOF, LF and CRLF | Filename and documented line/column convention |
-| Lexical errors | Unknown characters, bad escapes, malformed character literal, unterminated string, unterminated block comment | Useful location, continued scanning where possible, no crash or stall |
-| Expressions | Every precedence boundary and associativity case from the course grammar; grouping, calls, indexing if supported | AST shape, not just parser success |
-| Declarations/statements | Every grammar alternative, empty and non-empty optional forms | Accepted valid forms and rejected near misses |
-| AST metadata | Representative leaf and internal nodes | First-token position and nullable type field on every node |
-| Recovery | Multiple errors in different constructs followed by valid source | Multiple diagnostics and surviving later AST nodes |
-| Recovery progress | Stray closing brace, repeated semicolons, unexpected EOF, truncated constructs | Finishes without repeatedly reporting the same unchanged token |
-| AST highlighting | Function declarations and calls versus variables, including repeated spellings | Correct syntax-based function role, default variable role |
-| Color and style | One sample covering every page 14 row | Bold blue, cyan, default, gold, orange, warm green, gray, italic comments, red underline |
-| Source preservation | Tabs, blank lines, comments, no trailing newline, special punctuation | ANSI-stripped output equals source; HTML text matches documented normalization |
-| HTML escaping | Source containing `&`, `<`, `>`, quotes, and HTML-like text | Visible source stays intact and creates no accidental markup |
-| Malformed-input rendering | Lexical and syntax errors with valid regions afterwards | Errors remain visible and later code still receives useful formatting |
-| CLI and files | Missing input, unreadable input, unwritable output, empty input | Clear failure behavior and no accidental overwrite of the input |
+## What the checks establish
 
-Keep expected results independent of the implementation. For example, inspect expression-tree shape directly rather than accepting any tree the parser happens to produce. Use timeouts for malformed-input checks so an infinite recovery loop fails visibly.
+| Area | Verified behavior |
+| --- | --- |
+| Lexer | Keyword priority, full identifier matching, maximal-munch operators, exact lexemes, source reconstruction, comments, and EOF |
+| Locations | Filename, byte-based columns, tab handling, LF/CRLF/lone CR tracking |
+| Literals/errors | Raw escape spelling, textbook escape acceptance, empty strings, length limits, malformed characters, unterminated strings/comments, non-ASCII unknown characters, embedded NUL, and continued scanning |
+| Expressions | Left-associative subtraction, multiplicative/logical precedence, right-associative assignment/power, unary precedence, grouping, calls, indexes, and postfix shape |
+| Grammar | Prototypes/definitions, parameters, arrays, nested initializers, declarations, if/else, for, print, return, empty statements, and rejected extensions |
+| AST | Metadata on leaves/internal nodes, first-token positions, ownership, and unset type annotations |
+| Recovery | Multiple errors, later valid declarations/statements, missing semicolons, initializer versus block braces, stray braces, deep expressions, long chains, and total AST depth |
+| Highlighting | Same-spelling function/variable roles from AST positions, all lexical categories, and error precedence |
+| ANSI | Exact source bytes after removing formatting; required bold/italic/underline sequences |
+| HTML | Escaped source/filename, embedded palette, no external assets or scripts, exact browser text content, and computed styles |
+| CLI | Modes, stdin/stdout, exit codes, output files, malformed options, missing input, directory input, unwritable output, and input-overwrite/symlink protection |
 
-## Evidence to keep with the completed project
+Recovery is best-effort: an incomplete construct may be discarded while later complete constructs survive. The tests provide evidence for the cases above, not a proof that every possible malformed source can be repaired. The parser reports resource limits for oversized trees/nesting instead of attempting unbounded recursion.
 
-- The actual build and test commands and their results at a named commit.
-- Representative valid and invalid B-Minor sources tied to the course specification.
-- A readable AST example, including positions and unfilled type annotations.
-- A standalone HTML output and an ANSI demonstration of the required palette.
-- A requirements-to-tests map and a list of unresolved limitations.
-- The genuine Git history with the phase 1 final revision identifiable.
+## Reproduce the checked-in checks
+
+```sh
+make
+make test
+make sanitize
+./build/bminor --check examples/all_features.bminor
+./build/bminor --check examples/name_roles.bminor
+./build/bminor --format html examples/all_features.bminor -o build/example.html
+./build/bminor --ast examples/errors.bminor
+```
+
+The last command deliberately returns 1 and prints diagnostics to standard error while writing a recovered AST to standard output. Open `build/example.html` in a browser to inspect the colors. Generate HTML from `examples/errors.bminor` to inspect error underlines; that command also returns 1 while producing its output file.
 
 ## Oral examination preparation
 
-Page 18 says the student must explain the architecture, the main algorithms, selected code without advance preparation, and the reasons for data-structure and algorithm choices. The student must also be able to make a small requested change live.
+Page 18 requires explaining the architecture, algorithms, selected code, and design choices, plus making a small live change. Read and practice on this implementation rather than memorizing commit messages.
 
-Practice on the implementation actually written:
+1. Trace a short file through characters, tokens, parser decisions, AST nodes, and colored output. Start at `main.cpp`, then follow the library calls.
+2. In `lexer.cpp`, explain why `returnValue` is not split and why `<=` is one token. Show exactly where the cursor advances after an error.
+3. In `parser.cpp`, draw the trees for `a-b-c*d`, `a=b=2`, and `-2^2`. Explain the associativity and the chosen B-Minor baseline.
+4. In `ast.hpp`, identify source spans, unique child ownership, the cached height used for resource limits, and the optional type field. Explain why the latter remains null.
+5. Run the invalid example, locate each diagnostic, and point out `synchronize` and its closing-brace ownership rule. Show surviving `print`, `return`, and `after` nodes in the recovered AST.
+6. In `highlight.cpp`, trace `FuncDecl` and `CallExpr` roles. Show why local `foo` and string text containing `foo()` do not become function-colored.
+7. Explain HTML escaping and demonstrate that source resembling a tag remains source text. Explain why the output needs no JavaScript.
+8. Make a small change, such as changing a palette value, improving a diagnostic, or adjusting a rule consistent with the language definition. Rebuild and run relevant checks.
 
-1. Trace a short source file through characters, tokens, parser decisions, AST nodes, and colored output.
-2. Explain longest match and show why a keyword prefix does not split an identifier.
-3. Explain expression precedence and associativity using an actual AST.
-4. Locate the source-position and nullable type fields on several node kinds.
-5. Trigger lexical and syntax errors, show how recovery advances, and identify valid code preserved afterwards.
-6. Show which AST code distinguishes function names from ordinary identifiers.
-7. Explain why type checking and symbol tables are deferred to later phases.
-8. Make a small change such as altering a palette value, improving a diagnostic, or adjusting a rule supported by the language definition, then rerun relevant checks.
-
-Understanding a reference implementation does not itself satisfy the handout's individual-work and AI restrictions. Clarify any exception with the course staff before treating generated material as submission work.
+Before presentation, arrange private-repository access for the examiner. No examiner username was supplied, so no invitation was sent. The student's own understanding and live demonstration remain separate from automated test results.

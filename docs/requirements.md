@@ -44,29 +44,28 @@ The handout introduces these weights as a proposed rubric. Together they total 1
 
 Crashing on invalid input or hard-coding a few examples can lose credit for the affected component (page 16).
 
-## Ambiguities and missing inputs
+## Resolved choices and remaining presentation tasks
 
-1. **Language definition:** The handout refers to the language taught in class (page 4). The token table on page 8 lists categories and examples rather than a complete keyword, operator, and grammar specification. The grammar pictured on page 11 is explicitly a C example. The EBNF appendix does not fill this gap. Do not silently substitute a public B-Minor variant or the C grammar.
-2. **Output formats:** Page 7 asks for at least one of the stated formats, while the rubric on pages 15–16 refers to ANSI and HTML/CSS. Supporting both is the recommended implementation target, while retaining this distinction in the requirements record.
-3. **Integer signs:** The page 8 table says decimal signed integers, but does not define how signs interact with arithmetic operators or longest match. Confirm whether the lexer treats signs separately and the parser handles unary operators.
-4. **Literal rules:** The complete escape set, literal limits, accepted encodings, and integer range must come from the course definition. Single ASCII characters or escapes are mentioned for character literals on page 8.
-5. **Color values:** Page 14 names colors and styles but supplies no RGB or hexadecimal codes. Concrete values must be recorded as implementation choices.
-6. **AI and individual work:** Pages 17–18 require personal work and prohibit direct AI code generation. An AI-written implementation cannot be described as satisfying those conditions without a course-approved exception.
-7. **Deadline and schedule:** No submission deadline or exact required time interval between commits is given in these PDFs. The minimum count alone does not satisfy the requirement to distribute meaningful commits during development.
+- The user selected baseline textbook B-Minor and stated that the professor waived the handout's restriction on AI assistance. [language.md](language.md) records that scope and the exact reference. The separate EBNF appendix and the handout's C example are not treated as B-Minor specifications.
+- Both ANSI and standalone HTML are implemented, covering the broader output-format reading of the rubric.
+- Integer signs are operators, with unary minus parsed separately. Literal rules and concrete palette values are documented in the lexical and highlighting notes.
+- No deadline or exact interval between commits is stated in these PDFs. Actual development commits were recorded as work was completed, without invented dates or work sessions.
+- Examiner access requires the examiner's GitHub username. No invitation has been sent.
 
 ## Completion checklist
 
-- [x] Read both supplied documents and inspect the image-based token and color tables.
-- [x] Separate phase 1 requirements from the overall project introduction.
-- [ ] Resolve the allowed role of AI assistance.
-- [ ] Obtain the complete course B-Minor specification.
-- [ ] Create and verify the private GitHub repository and examiner access.
-- [ ] Implement the lexer and all lexical rules in C++.
-- [ ] Complete and verify the B-Minor grammar and parser strategy.
-- [ ] Implement the parser, AST, and panic-mode recovery in C++.
-- [ ] Implement AST-aware highlighting and both recommended output formats in C++.
-- [ ] Pass valid-input, invalid-input, source-fidelity, and output checks.
-- [ ] Write build/run instructions and an implementation report.
-- [ ] Accumulate at least 10 genuine, descriptive development commits over the actual work period.
-- [ ] Review the final revision and optionally tag it `phase1-final`.
-- [ ] Rehearse explanation and live modification of the actual code.
+- [x] Read both PDFs and inspect the image-based token and color tables.
+- [x] Separate phase 1 from later semantic/program-analysis work.
+- [x] Record the user's clarification about AI assistance and language baseline.
+- [x] Verify the private GitHub repository and push the development history.
+- [x] Implement all documented lexical categories and recovery in C++.
+- [x] Supply a complete EBNF grammar and document predictive decisions/conflicts.
+- [x] Implement the parser, source-located AST, nullable type fields, and panic recovery in C++.
+- [x] Implement AST-aware highlighting with every suggested color/style category.
+- [x] Implement ANSI and standalone HTML/CSS output in C++.
+- [x] Pass valid/invalid-input, AST-shape, fidelity, CLI, browser, sanitizer, and CI checks.
+- [x] Supply build/run instructions and examination notes.
+- [x] Record more than 10 genuine, descriptive development commits.
+- [ ] Arrange examiner access and personally rehearse explanation/live modification.
+
+The handoff is identified by the `phase1-final` tag. The implementation and test evidence are mapped in [verification.md](verification.md). The commit count is evidence of the recorded changes, not a fabricated history of earlier work.

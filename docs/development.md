@@ -1,45 +1,32 @@
-# Development history plan
+# Development history
 
-## Rules verified on pages 17–18
+The private repository is [Parastoo-Kahlaee/bminor-compiler](https://github.com/Parastoo-Kahlaee/bminor-compiler). It was created empty by the user after the integration could not create repositories. Privacy and push access were verified before implementation was pushed.
 
-- Keep one continuing repository through phases 1, 2, and 3.
-- Keep the source under GitHub or GitLab version control from the beginning of development.
-- Use a private repository and ensure the examiner can access it throughout the presentation, consistent with the requested private setup.
-- Record regular, meaningful, descriptive commits during development.
-- Phase 1 requires at least 10 meaningful commits.
-- Spread commits over the real development period so the history reflects natural progress.
-- Generic messages such as `fix`, `changes`, `final`, and `update`, and commits containing many unrelated files, are not treated as meaningful evidence.
-- A tag such as `phase1-final` at the end of a phase is suggested, not required.
-- Deleting history, replacing the repository midway, suddenly importing a large untracked implementation, or unusually rewriting history can trigger closer review.
+## Handout rules, pages 17–18
 
-Comments and commit messages must be in English, as requested by the user. No backdating, fabricated work sessions, empty milestone commits, or claims of individual authorship should be used to imitate a development history.
+Use one continuing repository across all three phases. Keep code in version control from the beginning, make regular descriptive commits, and provide at least 10 meaningful commits for phase 1. Generic messages and unrelated bulk uploads do not meet that standard. A final phase tag is suggested. The examiner must be able to access the private repository during presentation.
 
-## Candidate implementation milestones
+Comments and commit messages are in English. Changes were committed and pushed as they were implemented and checked. The history was not backdated, rewritten, padded with empty commits, or presented as proof of a longer period of individual work. All commits in this session reflect the actual work period; the count alone does not establish a multi-day history.
 
-These are future work items, not existing commits. Commit each coherent change when that work is actually done and verified. The count below does not establish compliance with the course's timing rule.
+## Recorded changes before the documentation handoff
 
-| Milestone | Candidate English commit message | Evidence before committing |
-| --- | --- | --- |
-| 1 | Record the course B-Minor language rules and phase one scope | Course definition identified; missing rules resolved |
-| 2 | Add the C++ build and shared source location model | Small build succeeds; position convention documented |
-| 3 | Scan identifiers, keywords, and decimal literals | Exact kind, lexeme, priority, and position checks |
-| 4 | Recognize operators, delimiters, comments, and whitespace | All accepted spellings and maximal-munch cases checked |
-| 5 | Handle escaped literals and recover from lexical errors | Valid literals and multiple malformed-input cases checked |
-| 6 | Define the B-Minor grammar and AST node model | Grammar coverage, recursion analysis, and node metadata reviewed |
-| 7 | Parse expressions with the required precedence | Independent tree-shape expectations pass |
-| 8 | Parse declarations, functions, and statements | All supported forms covered by valid/invalid cases |
-| 9 | Recover from syntax errors at documented boundaries | Later valid constructs survive; progress checks pass |
-| 10 | Classify syntax colors using AST declaration and call roles | Function-name and variable-name checks pass |
-| 11 | Render ANSI source with the required colors and styles | Source-fidelity and palette checks pass |
-| 12 | Export standalone HTML with escaped source and embedded CSS | Browser and text-preservation checks pass |
-| 13 | Document build steps, verification results, and examination examples | Instructions tested against the final revision |
+| Commit | Change |
+| --- | --- |
+| `389594d` | Record phase one requirements, grading rules, and development plan |
+| `e62bf44` | Add the C++ build, token model, and source diagnostics |
+| `5d7dbfa` | Scan B-Minor words, symbols, and comments with exact source positions |
+| `c754269` | Handle quoted literals, length limits, and recoverable lexical errors |
+| `bd5cf67` | Define the B-Minor grammar and AST with locations and nullable types |
+| `c0425b5` | Parse expression precedence into source-located AST nodes |
+| `b6570eb` | Parse B-Minor declarations, functions, arrays, and control statements |
+| `a6f1d3d` | Recover at syntax boundaries while preserving later valid constructs |
+| `fceda48` | Assign syntax colors from tokens and AST declaration and call roles |
+| `c4c86f2` | Render ANSI syntax colors without changing the original source |
+| `27a0df6` | Export standalone HTML with escaped source and the required palette |
+| `f9faed8` | Add command-line inspection modes and representative phase one examples |
+| `586cc3c` | Bound total AST depth and recover from oversized expression trees |
+| `1794206` | Run phase one examples and compiler checks in GitHub Actions |
 
-The initial analysis commit in this workspace records documentation only. It must not be presented as completed implementation milestones. Do not create a final phase tag until the implementation and checks are actually complete.
+The documentation handoff follows these commits. Use `git log --oneline --reverse` to see the complete history. The `phase1-final` tag identifies the reviewed phase 1 handoff. Keep this repository and its history for phase 2 rather than importing the result into a new repository.
 
-## Remote status
-
-Requested repository name: `Parastoo-Kahlaee/bminor-compiler`.
-
-The user created this empty repository after the integration's creation request was denied. The connected GitHub account has push access, and repository metadata confirms private visibility. This workspace's existing history will be pushed to that remote without rewriting it.
-
-Examiner access still requires the examiner's GitHub username. No invitations have been sent.
+No examiner invitation was sent because no examiner username was provided. Arrange that access before the examination. The examination also requires the student to explain and modify the actual code; commits are only one part of the evidence.
