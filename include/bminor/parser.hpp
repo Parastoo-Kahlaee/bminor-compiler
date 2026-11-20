@@ -40,13 +40,15 @@ private:
     Token expect(TokenKind kind, const std::string& description);
     [[noreturn]] void fail(const std::string& message);
     void append(Node& parent, NodePtr child);
-    void synchronize(bool in_block, std::size_t attempt_start);
-    bool recover_for_header(std::size_t opening);
+    void synchronize(bool in_block, std::size_t attempt_start, bool stop_at_else = false);
+    bool recover_header(std::size_t opening);
+    NodePtr error_statement(std::size_t start, const std::string& text = {});
+    NodePtr controlled_body(bool stop_at_else);
     NodePtr declaration(bool global);
     NodePtr type(bool parameter = false);
     NodePtr initializer();
     NodePtr block();
-    NodePtr statement();
+    NodePtr statement(bool stop_at_else = false);
     NodePtr optional_expression(TokenKind stop);
     NodePtr expression();
     NodePtr assignment();

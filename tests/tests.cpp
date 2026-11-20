@@ -6,6 +6,7 @@
 #include "bminor/highlight.hpp"
 #include "bminor/render.hpp"
 
+#include <algorithm>
 #include <functional>
 #include <iostream>
 #include <stdexcept>
@@ -49,7 +50,34 @@ void check_metadata(const Node& node) {
     check(node.span.begin.file == "test.bminor" && node.span.begin.line >= 1 &&
           node.span.begin.column >= 1, "missing source location");
     check(node.span.end.offset >= node.span.begin.offset, "reversed span");
-    for (const auto& child : node.children) check_metadata(*child);
+    std::size_t height = 1;
+    for (const auto& child : node.children) {
+        check(child->span.begin.offset >= node.span.begin.offset &&
+              child->span.end.offset <= node.span.end.offset, "child span escapes its parent");
+        check_metadata(*child);
+        height = std::max(height, child->height + 1);
+    }
+    check(node.height == height && height <= 256, "incorrect or unbounded AST height");
+}
+
+void check_token_partition(const LexResult& lexed, const std::string& source) {
+    std::size_t offset = 0, line = 1, column = 1;
+    for (const auto& token : lexed.tokens) {
+        check(token.span.begin.offset == offset && token.span.begin.line == line &&
+              token.span.begin.column == column, "token gap or wrong starting location");
+        check(token.lexeme == source.substr(offset, token.lexeme.size()), "token changed source bytes");
+        for (unsigned char c : token.lexeme) {
+            if (c == '\r') { ++line; column = 1; }
+            else if (c == '\n') {
+                if (offset == 0 || source[offset - 1] != '\r') ++line;
+                column = 1;
+            } else ++column;
+            ++offset;
+        }
+        check(token.span.end.offset == offset && token.span.end.line == line &&
+              token.span.end.column == column, "wrong token ending location");
+    }
+    check(offset == source.size() && lexed.tokens.back().kind == TokenKind::End, "source lost or EOF missing");
 }
 
 std::string strip_ansi(const std::string& text) {
@@ -370,6 +398,78 @@ int main() {
               body.children[1]->kind == NodeKind::ReturnStmt, "body recovery escaped the damaged loop");
     });
 
+    test("for headers missing their opening parenthesis recover as a unit", [] {
+        for (const auto& header : {"for i=0; i<3; i++)", "for i=f(1); i<3; i++)",
+                                   "for i=f(,1); i<3; i++)"}) {
+            const auto result = program(std::string("main: function integer () = { i: integer; ") +
+                header + " { print i; } return 0; } after: integer;");
+            check(!result.diagnostics.empty() && result.root->children.size() == 2,
+                  "missing '(' lost following declarations");
+            const auto& body = *result.root->children[0]->children[2];
+            check(body.children.size() == 3 && body.children[1]->kind == NodeKind::ErrorStmt &&
+                  body.children[2]->kind == NodeKind::ReturnStmt,
+                  "missing '(' leaked header or body fragments");
+        }
+    });
+
+    test("missing body semicolons preserve the enclosing else", [] {
+        for (const auto& header : {"for (i=0; i<3; i++)", "for (i=; i<3; i++)", "for i=0; i<3; i++)"}) {
+            const auto result = program(std::string("main: function integer () = { i: integer; if (true) ") +
+                header + " print i else print 0; return 7; } after: integer;");
+            check(!result.diagnostics.empty() && result.root->children.size() == 2, "missing diagnostics or later code");
+            const auto& body = *result.root->children[0]->children[2];
+            check(body.children.size() == 3 && body.children[2]->kind == NodeKind::ReturnStmt,
+                  "else branch escaped into the surrounding block");
+            const auto& outer = *body.children[1];
+            check(outer.kind == NodeKind::IfStmt && outer.children.size() == 3 &&
+                  outer.children[2]->kind == NodeKind::PrintStmt, "enclosing if lost its else");
+            check_metadata(*result.root);
+        }
+    });
+
+    test("if header errors retain their own branch boundaries", [] {
+        for (const auto& header : {"if (true && )", "if true)", "if (f(,1))"}) {
+            const auto result = program(std::string("main: function integer () = { ") +
+                header + " print 1; else print 2; return 0; } after: integer;");
+            check(!result.diagnostics.empty() && result.root->children.size() == 2, "missing header error or later code");
+            const auto& body = *result.root->children[0]->children[2];
+            check(body.children.size() == 2 && body.children[0]->kind == NodeKind::ErrorStmt &&
+                  body.children[0]->text == "if" && body.children[1]->kind == NodeKind::ReturnStmt,
+                  "damaged if detached its branches");
+        }
+    });
+
+    test("nested branch recovery follows nearest unmatched if", [] {
+        const auto result = program("main: function void () = { "
+            "if (true) if (false) print 1 else print 2 else print 3; return; }");
+        check(result.diagnostics.size() == 2, "must report each missing semicolon once");
+        const auto& outer = *result.root->children[0]->children[2]->children[0];
+        check(outer.kind == NodeKind::IfStmt && outer.children.size() == 3 &&
+              outer.children[2]->kind == NodeKind::PrintStmt, "outer else ownership");
+        const auto& inner = *outer.children[1];
+        check(inner.kind == NodeKind::IfStmt && inner.children.size() == 3 &&
+              inner.children[1]->kind == NodeKind::ErrorStmt && inner.children[2]->kind == NodeKind::ErrorStmt,
+              "inner branches must retain error placeholders");
+        check_metadata(*result.root);
+    });
+
+    test("missing control bodies preserve delimiters and make progress", [] {
+        const auto missing_then = program("main: function void () = { if (true) else print 2; return; }");
+        check(missing_then.diagnostics.size() == 1, "missing then statement caused cascading errors");
+        const auto& branch = *missing_then.root->children[0]->children[2]->children[0];
+        check(branch.children.size() == 3 && branch.children[1]->kind == NodeKind::ErrorStmt &&
+              branch.children[2]->kind == NodeKind::PrintStmt, "missing then consumed else");
+        check_metadata(*missing_then.root);
+
+        const auto missing_body = program("main: function void () = { for (;;) } after: integer;");
+        check(missing_body.diagnostics.size() == 1 && missing_body.root->children.size() == 2,
+              "missing loop body consumed its enclosing brace");
+        check_metadata(*missing_body.root);
+        const auto orphan = program("main: function void () = { else; return; }");
+        check(!orphan.diagnostics.empty() && orphan.root->children[0]->children[2]->children.back()->kind == NodeKind::ReturnStmt,
+              "orphan else must be consumed without looping");
+    });
+
     test("deep and long expressions report limits and continue", [] {
         const auto result = program("main: function void () = { print " + std::string(2000, '(') +
             "1" + std::string(2000, ')') + "; return; } after: integer;");
@@ -389,6 +489,44 @@ int main() {
             for (int j = 0; j < 150; ++j) input += alphabet[random() % alphabet.size()];
             const auto result = program(input);
             check(result.root != nullptr, "program recovery must return a tree");
+        }
+    });
+
+    test("arbitrary bytes preserve token spans and bounded partial trees", [] {
+        std::mt19937 random(20261120);
+        for (int i = 0; i < 600; ++i) {
+            std::string source;
+            const auto length = random() % 400;
+            for (std::size_t j = 0; j < length; ++j) source += static_cast<char>(random() % 256);
+            const auto lexed = scan(source);
+            check_token_partition(lexed, source);
+            const auto parsed = Parser(lexed.tokens).parse();
+            check_metadata(*parsed.root);
+        }
+    });
+
+    test("single-character mutations remain recoverable and preserve rendering", [] {
+        const std::vector<std::string> seeds{
+            "f: function integer () = { i: integer; if(true) for(i=0;i<3;i++) print i; else print 0; return 7; } after: integer;",
+            "a: array [2] array [2] integer = {{1,2},{3,4}}; f: function void (a: array [] integer);",
+            "f: function void () = { print g(1,a[2]), \"<&>\"; for(;;) { return; } }"
+        };
+        for (const auto& seed : seeds) {
+            for (std::size_t i = 0; i < seed.size(); ++i) {
+                for (const auto& replacement : {"", ")", "}", ";", "@"}) {
+                    std::string source = seed;
+                    source.replace(i, 1, replacement);
+                    const auto lexed = scan(source);
+                    check_token_partition(lexed, source);
+                    const auto parsed = Parser(lexed.tokens).parse();
+                    check_metadata(*parsed.root);
+                    auto diagnostics = lexed.diagnostics;
+                    diagnostics.insert(diagnostics.end(), parsed.diagnostics.begin(), parsed.diagnostics.end());
+                    std::ostringstream out;
+                    render_ansi(lexed.tokens, classify(lexed.tokens, parsed.root.get(), diagnostics), out);
+                    check(strip_ansi(out.str()) == source, "mutated input lost source during rendering");
+                }
+            }
         }
     });
 
