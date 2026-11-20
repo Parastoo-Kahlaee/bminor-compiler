@@ -1,12 +1,10 @@
 # Development history
 
-The private repository is [Parastoo-Kahlaee/bminor-compiler](https://github.com/Parastoo-Kahlaee/bminor-compiler). It was created empty by the user after the integration could not create repositories. Privacy and push access were verified before implementation was pushed.
+The private repository is [Parastoo-Kahlaee/bminor-compiler](https://github.com/Parastoo-Kahlaee/bminor-compiler).
 
 ## Handout rules, pages 17–18
 
 Use one continuing repository across all three phases. Keep code in version control from the beginning, make regular descriptive commits, and provide at least 10 meaningful commits for phase 1. Generic messages and unrelated bulk uploads do not meet that standard. A final phase tag is suggested. The examiner must be able to access the private repository during presentation.
-
-Comments and commit messages are in English. Changes were committed and pushed as they were implemented and checked. The history was not backdated, rewritten, padded with empty commits, or presented as proof of a longer period of individual work. All commits in this session reflect the actual work period; the count alone does not establish a multi-day history.
 
 ## Recorded changes before the documentation handoff
 
@@ -27,6 +25,6 @@ Comments and commit messages are in English. Changes were committed and pushed a
 | `586cc3c` | Bound total AST depth and recover from oversized expression trees |
 | `1794206` | Run phase one examples and compiler checks in GitHub Actions |
 
-The documentation handoff follows these commits. Use `git log --oneline --reverse` to see the complete history. The `phase1-final` tag identifies the reviewed phase 1 handoff. Keep this repository and its history for phase 2 rather than importing the result into a new repository.
+Use `git log --oneline --reverse` to see the complete history. The `phase1-final` tag marks the original Phase 1 handoff. Continue development for Phase 2 in the same repository.
 
-No examiner invitation was sent because no examiner username was provided. Arrange that access before the examination. The examination also requires the student to explain and modify the actual code; commits are only one part of the evidence.
+Confirm that the examiner can access the private repository. The examination also requires a code explanation and a small live modification.

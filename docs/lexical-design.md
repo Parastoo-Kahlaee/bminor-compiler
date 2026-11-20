@@ -1,6 +1,6 @@
 # Formal lexical rules
 
-The lexer is handwritten in C++ (`src/lexer.cpp`). The baseline is [Douglas Thain's textbook B-Minor, Appendix B](https://dthain.github.io/books/compiler/chapterB.pdf), selected by the user. The handout's page 8 token table supplies the required categories.
+The lexer is implemented in C++. It follows [Douglas Thain's textbook B-Minor, Appendix B](https://dthain.github.io/books/compiler/chapterB.pdf) and covers the token categories listed on page 8 of the handout.
 
 ## Alphabet and notation
 
@@ -32,7 +32,7 @@ A string unit is either an unescaped ASCII character other than double quote, ba
 
 The textbook gives `\n` and `\0` special meanings and permits a backslash before another character to stand for that character. Accordingly, the scanner accepts `\q`, for example; it is not an invalid escape in this baseline. The lexer keeps the raw spelling instead of decoding or evaluating literals. Decoded length is counted by units: an escape counts as one character.
 
-Integer signs are separate operators, with unary minus handled by the parser. This prevents `x-2` from becoming an identifier followed by a signed token and matches the textbook's unary-negation syntax. Decimal digit sequences are retained without converting to a machine integer. Numeric range, constant-expression rules, and types are deferred to semantic analysis. Hexadecimal, binary, floating-point, and scientific literals are not added.
+Page 8 of the handout describes signed decimal integers. The lexer emits the digits as a token and the parser handles unary minus, so `-2` is a negation and `x-2` is a subtraction even without spaces. Decimal digit sequences are retained without converting to a machine integer. Numeric range, constant-expression rules, and types are deferred to semantic analysis. Hexadecimal, binary, floating-point, and scientific literals are not added.
 
 ## Longest match and priority
 

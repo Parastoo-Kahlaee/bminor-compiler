@@ -2,21 +2,18 @@
 
 ## Results
 
-The phase 1 implementation was checked locally with GCC 14.2.0 and Chromium 156.0.8078.79. The GitHub Actions workflow also passed its GCC, Clang, and sanitizer jobs on code revision `1794206` (the following handoff change updates documentation only).
+The Phase 1 checks include local builds with GCC 14.2.0 and browser checks with Chromium 156.0.8078.79. The GitHub Actions workflow runs GCC, Clang, and sanitizer jobs.
 
 | Check | Result |
 | --- | --- |
 | C++ build with `-Wall -Wextra -Wpedantic` | Passed without warnings |
-| `make test` | 22/22 cases passed |
-| `make sanitize` | 22/22 cases passed with address and undefined-behavior sanitizers; no reports |
+| `make test` | 24/24 cases passed |
+| `make sanitize` | 24/24 cases passed with address and undefined-behavior sanitizers |
 | Deterministic malformed-input sweep inside the suite | 400 inputs completed |
-| Additional CLI checks during development | 24 passed |
-| Additional offline Chromium checks during development | 21 passed; page JavaScript disabled |
-| GitHub Actions | GCC, Clang, and sanitizer jobs passed |
 
-[Recorded CI run](https://github.com/Parastoo-Kahlaee/bminor-compiler/actions/runs/43934210951).
+[GitHub Actions results](https://github.com/Parastoo-Kahlaee/bminor-compiler/actions/workflows/phase1.yml).
 
-The C++ tests and CI workflow are checked into this repository. The additional CLI and browser checks were run as development verification scripts in the working environment; their results are recorded here rather than claiming they are part of `make test`.
+The C++ tests and CI workflow are checked into this repository. The CLI examples and checks in Chromium can be run separately from `make test`.
 
 ## What the checks establish
 
@@ -28,10 +25,10 @@ The C++ tests and CI workflow are checked into this repository. The additional C
 | Expressions | Left-associative subtraction, multiplicative/logical precedence, right-associative assignment/power, unary precedence, grouping, calls, indexes, and postfix shape |
 | Grammar | Prototypes/definitions, parameters, arrays, nested initializers, declarations, if/else, for, print, return, empty statements, and rejected extensions |
 | AST | Metadata on leaves/internal nodes, first-token positions, ownership, and unset type annotations |
-| Recovery | Multiple errors, later valid declarations/statements, missing semicolons, initializer versus block braces, stray braces, deep expressions, long chains, and total AST depth |
+| Recovery | Multiple errors, later valid declarations/statements, missing semicolons and types, initializer versus block braces, stray braces, deep expressions, long chains, and total AST depth |
 | Highlighting | Same-spelling function/variable roles from AST positions, all lexical categories, and error precedence |
 | ANSI | Exact source bytes after removing formatting; required bold/italic/underline sequences |
-| HTML | Escaped source/filename, embedded palette, no external assets or scripts, exact browser text content, and computed styles |
+| HTML | Escaped source/filename, embedded palette, no external assets or scripts, source text fidelity, visible NUL markers, and computed styles |
 | CLI | Modes, stdin/stdout, exit codes, output files, malformed options, missing input, directory input, unwritable output, and input-overwrite/symlink protection |
 
 Recovery is best-effort: an incomplete construct may be discarded while later complete constructs survive. The tests provide evidence for the cases above, not a proof that every possible malformed source can be repaired. The parser reports resource limits for oversized trees/nesting instead of attempting unbounded recursion.
@@ -63,4 +60,4 @@ Page 18 requires explaining the architecture, algorithms, selected code, and des
 7. Explain HTML escaping and demonstrate that source resembling a tag remains source text. Explain why the output needs no JavaScript.
 8. Make a small change, such as changing a palette value, improving a diagnostic, or adjusting a rule consistent with the language definition. Rebuild and run relevant checks.
 
-Before presentation, arrange private-repository access for the examiner. No examiner username was supplied, so no invitation was sent. The student's own understanding and live demonstration remain separate from automated test results.
+Before presentation, confirm that the examiner can access the private repository and practice the code walkthrough and live modification.

@@ -41,6 +41,8 @@ A terminal with 24-bit color and italic support is recommended. Terminal font su
 
 Source text and the filename are HTML-escaped. Ampersands, angle brackets, quotes, and apostrophes cannot become source-supplied markup. Carriage returns are encoded as character references so HTML parsing preserves them in `textContent`. The `code` element inside `pre` also preserves a leading source newline that HTML would otherwise strip immediately after `pre`.
 
+HTML displays raw NUL bytes as `␀` so they remain visible in the browser. A NUL token diagnosed by the lexer uses the red underline. The lexer and ANSI renderer retain the original byte.
+
 Chromium checks compare the displayed code's text content with the original source, including a leading newline, CRLF, tabs, and a missing final newline. CSS checks verify the actual computed colors, bold keywords, italic comments, and underlined errors with page JavaScript disabled and the browser offline.
 
 ## Output-format decision

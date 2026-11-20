@@ -99,16 +99,21 @@ void Parser::synchronize(bool in_block, std::size_t attempt_start) {
 
 NodePtr Parser::type(bool parameter) {
     DepthGuard guard(*this);
+    const auto kind = current().kind;
+    const bool scalar = is_type_name(kind) && kind != TokenKind::KwVoid;
+    if (!scalar && kind != TokenKind::KwArray && kind != TokenKind::KwFunction)
+        fail("expected a non-void type");
+
     const Token start = take();
     auto node = std::make_unique<Node>(NodeKind::Type, start.span, start.lexeme);
-    if (is_type_name(start.kind) && start.kind != TokenKind::KwVoid) return node;
-    if (start.kind == TokenKind::KwArray) {
+    if (scalar) return node;
+    if (kind == TokenKind::KwArray) {
         expect(TokenKind::LeftBracket, "'[' after array");
         if (current().kind != TokenKind::RightBracket) append(*node, expression());
         else if (!parameter) fail("array size is required outside a parameter type");
         expect(TokenKind::RightBracket, "']' after array size");
         append(*node, type(parameter));
-    } else if (start.kind == TokenKind::KwFunction) {
+    } else {
         if (!is_type_name(current().kind)) fail("expected a scalar or void function return type");
         const Token result = take();
         append(*node, std::make_unique<Node>(NodeKind::Type, result.span, result.lexeme));
@@ -125,9 +130,6 @@ NodePtr Parser::type(bool parameter) {
             } while (match(TokenKind::Comma));
         }
         expect(TokenKind::RightParen, "')' after parameters");
-    } else {
-        diagnostics_.push_back({start.span, "parser", "expected a non-void type"});
-        throw ParseError{};
     }
     node->span.end = tokens_[next_ - 1].span.end;
     return node;

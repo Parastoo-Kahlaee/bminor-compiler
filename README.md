@@ -19,7 +19,7 @@ The executable is `build/bminor`. On systems with GCC/Clang sanitizers available
 make sanitize
 ```
 
-GitHub Actions builds and tests with GCC and Clang and runs address/undefined-behavior checks. The C++ suite contains 22 cases, including a deterministic sweep of 400 malformed inputs.
+GitHub Actions builds and tests with GCC and Clang and runs address/undefined-behavior checks. The C++ suite contains 24 cases, including a deterministic sweep of 400 malformed inputs.
 
 ## Run
 

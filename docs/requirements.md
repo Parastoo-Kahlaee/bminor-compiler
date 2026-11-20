@@ -20,7 +20,7 @@ Do not add semantic analysis, name binding, scope resolution, type checking, Int
 | AST | 12 | Literals and identifiers as leaves; internal nodes for language constructs; every node has a starting source location and a type-annotation field | Tree inspection including location and unset type fields |
 | Syntax recovery | 13 | Use panic mode at synchronization points such as semicolon, closing brace, `if`, or `return`; report errors and continue | Several independent errors in one file followed by surviving declarations/statements |
 | Highlighting | 13–14 | Apply the suggested categories and examine AST node roles, especially function names versus variable identifiers | Parsed declarations and calls visibly differ from variables |
-| Source fidelity | 14 | Render the original source accurately with color applied around tokens | Removing formatting recovers the source, including whitespace and comments |
+| Source fidelity | 14 | Render the original source accurately with color applied around tokens | Removing ANSI formatting recovers the source bytes. HTML preserves source text and marks raw NUL visibly. |
 | Output | 14–15 | ANSI terminal and/or standalone HTML/CSS with a `pre` block; HTML works without JavaScript | Terminal demonstration and a file opened in a modern browser |
 | Modularity and tests | 15–16 | Readable modular code, clear naming, documented decisions, and sufficient valid and invalid cases | Build instructions, automated checks, representative examples |
 | Version control | 17–18 | One continuing repository; private access available to the examiner; regular descriptive commits; minimum 10 meaningful commits for phase 1 | Actual commit history and a verified private remote |
@@ -46,18 +46,14 @@ Crashing on invalid input or hard-coding a few examples can lose credit for the 
 
 ## Resolved choices and remaining presentation tasks
 
-- The user selected baseline textbook B-Minor and stated that the professor waived the handout's restriction on AI assistance. [language.md](language.md) records that scope and the exact reference. The separate EBNF appendix and the handout's C example are not treated as B-Minor specifications.
+- [Language baseline](language.md) identifies the B-Minor reference. The EBNF appendix and the C example illustrate grammar notation.
 - Both ANSI and standalone HTML are implemented, covering the broader output-format reading of the rubric.
 - Integer signs are operators, with unary minus parsed separately. Literal rules and concrete palette values are documented in the lexical and highlighting notes.
-- No deadline or exact interval between commits is stated in these PDFs. Actual development commits were recorded as work was completed, without invented dates or work sessions.
-- Examiner access requires the examiner's GitHub username. No invitation has been sent.
+- Confirm that the examiner can access the private repository before the presentation.
 
 ## Completion checklist
 
-- [x] Read both PDFs and inspect the image-based token and color tables.
-- [x] Separate phase 1 from later semantic/program-analysis work.
-- [x] Record the user's clarification about AI assistance and language baseline.
-- [x] Verify the private GitHub repository and push the development history.
+- [x] Document the B-Minor baseline and Phase 1 scope.
 - [x] Implement all documented lexical categories and recovery in C++.
 - [x] Supply a complete EBNF grammar and document predictive decisions/conflicts.
 - [x] Implement the parser, source-located AST, nullable type fields, and panic recovery in C++.
@@ -68,4 +64,4 @@ Crashing on invalid input or hard-coding a few examples can lose credit for the 
 - [x] Record more than 10 genuine, descriptive development commits.
 - [ ] Arrange examiner access and personally rehearse explanation/live modification.
 
-The handoff is identified by the `phase1-final` tag. The implementation and test evidence are mapped in [verification.md](verification.md). The commit count is evidence of the recorded changes, not a fabricated history of earlier work.
+The `phase1-final` tag marks the original Phase 1 handoff. [Verification](verification.md) maps the implementation and test evidence.

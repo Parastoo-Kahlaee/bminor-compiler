@@ -274,6 +274,28 @@ int main() {
               body.children[1]->kind == NodeKind::PrintStmt, "initializer brace confused block recovery");
     });
 
+    test("missing types preserve panic-mode synchronization tokens", [] {
+        const auto before_brace = program("f: function void () = {\n    x:\n}\nafter: integer;\n");
+        check(before_brace.diagnostics.size() == 1 && before_brace.root->children.size() == 2,
+              "missing type swallowed the closing brace or later declaration");
+        check(before_brace.root->children[0]->kind == NodeKind::FuncDecl &&
+              before_brace.root->children[1]->children[0]->text == "after",
+              "function and following declaration must survive");
+
+        const auto before_return = program("f: function integer () = { x:\nreturn 0; }");
+        check(before_return.diagnostics.size() == 1 && before_return.root->children.size() == 1,
+              "missing type before return prevented recovery of the function");
+        const auto& body = *before_return.root->children[0]->children[2];
+        check(body.children.size() == 1 && body.children[0]->kind == NodeKind::ReturnStmt,
+              "return after a missing type must survive");
+
+        const auto before_declaration = program("x:\nafter: integer;\n");
+        check(before_declaration.diagnostics.size() == 1 &&
+              before_declaration.root->children.size() == 1 &&
+              before_declaration.root->children[0]->children[0]->text == "after",
+              "declaration after a missing type must survive");
+    });
+
     test("deep and long expressions report limits and continue", [] {
         const auto result = program("main: function void () = { print " + std::string(2000, '(') +
             "1" + std::string(2000, ')') + "; return; } after: integer;");
@@ -366,6 +388,19 @@ int main() {
               "comment style missing");
         check(html.find(".error { color: #f44747; text-decoration: underline;") != std::string::npos,
               "error style missing");
+    });
+
+    test("HTML shows invalid NUL bytes with error styling", [] {
+        const SourceFile source{"test.bminor", std::string(1, '\0') + "\nnext: integer;"};
+        const auto lexed = Lexer(source).scan();
+        const auto parsed = Parser(lexed.tokens).parse();
+        const auto styles = classify(lexed.tokens, parsed.root.get(), lexed.diagnostics);
+        std::ostringstream out;
+        render_html(source, lexed.tokens, styles, out);
+        const auto html = out.str();
+        check(html.find('\0') == std::string::npos, "raw NUL in HTML would disappear in the browser");
+        check(html.find("<span class=\"error\">&#x2400;</span>\nnext:") != std::string::npos,
+              "visible NUL marker, error style, or following source is missing");
     });
 
     test("combined expression levels cannot create an unbounded AST", [] {

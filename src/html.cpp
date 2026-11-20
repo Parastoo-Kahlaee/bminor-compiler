@@ -17,6 +17,7 @@ std::string escape_html(std::string_view text) {
         case '"': escaped += "&quot;"; break;
         case '\'': escaped += "&#39;"; break;
         case '\r': escaped += "&#13;"; break;
+        case '\0': escaped += "&#x2400;"; break;
         default: escaped += c;
         }
     }
