@@ -1,5 +1,5 @@
 (* Quoted text denotes terminals. Braces mean repetition; brackets mean option.
-   Whitespace and comments are skipped by the parser. See lexical-design.md.
+   Whitespace and comments are skipped by the parser. Lexical rules are in ../README.md.
    identifier, integer_literal, boolean_literal, string_literal, and
    character_literal are terminals produced by the lexer. *)
 

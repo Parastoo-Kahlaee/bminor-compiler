@@ -1,71 +1,59 @@
-# B-Minor compiler — phase 1
+# B-Minor compiler · Phase 1
 
-A C++17 lexer, recursive-descent parser, and AST-aware syntax highlighter for B-Minor. The program reads source code and produces ANSI terminal output or standalone HTML. It also exposes tokens, the syntax tree, and lexical/syntax diagnostics for inspection.
+A C++17 lexer, parser, and syntax highlighter for [textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). The front end produces a source-located AST and renders source as ANSI terminal text or standalone HTML. Type checking, name resolution, and code generation are outside Phase 1.
 
-The language baseline is [Douglas Thain's textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). See [language choices](docs/language.md) for the exact dialect and phase boundary. Type checking, symbol resolution, program analysis, and code generation belong to later phases.
+## Build and run
 
-## Build and test
-
-Requirements: a C++17 compiler and GNU Make. No third-party C++ libraries, parser generators, JavaScript runtime, or network access are needed to build or run the project.
+Requires GNU Make and a C++17 compiler. The executable is `build/bminor`.
 
 ```sh
 make
 make test
-```
-
-The executable is `build/bminor`. On systems with GCC/Clang sanitizers available:
-
-```sh
 make sanitize
-```
-
-GitHub Actions builds and tests with GCC and Clang and runs address/undefined-behavior checks. The C++ suite contains 24 cases, including a deterministic sweep of 400 malformed inputs.
-
-## Run
-
-```sh
-# Highlight in a terminal with true-color support.
 ./build/bminor examples/all_features.bminor
-
-# Generate one HTML file, then open it in a browser.
 ./build/bminor --format html examples/all_features.bminor -o build/example.html
-
-# Inspect every token, including comments and whitespace.
 ./build/bminor --tokens examples/all_features.bminor
-
-# Inspect AST kinds, source positions, and nullable type fields.
 ./build/bminor --ast examples/name_roles.bminor
-
-# Check syntax without rendering.
 ./build/bminor --check examples/all_features.bminor
-
-# Display the recovered tree and diagnostics for deliberately invalid source.
 ./build/bminor --ast examples/errors.bminor
 ```
 
-`--help` lists all options. Use `-` as the input filename for standard input. Output goes to standard output unless `-o FILE` is supplied; `-o -` also selects standard output. Diagnostics always go to standard error. The program refuses to overwrite its input, including through an existing symlink or hard link.
+The [feature example](examples/all_features.bminor) exercises valid syntax, the [name example](examples/name_roles.bminor) shows function and variable colors, and the [error example](examples/errors.bminor) reports multiple errors while producing a partial AST. Exit codes are `0` for success, `1` for source errors, and `2` for command or file errors. Diagnostics go to standard error. `-` reads standard input and `-o FILE` writes output to a file. The test suite covers valid and invalid source, including 400 generated malformed inputs.
 
-Exit codes are **0** for successful analysis, **1** for lexical/syntax errors, and **2** for command or file errors. On source errors, ANSI/HTML/AST modes still produce useful output from the recovered input. `--tokens` runs only the lexer; other modes run both stages.
+## Lexical rules
 
-## Examples
+`LETTER` is `[A-Za-z_]` and `DIGIT` is `[0-9]`.
 
-| File | Purpose |
+| Token | Rule |
 | --- | --- |
-| [all_features.bminor](examples/all_features.bminor) | Arrays, prototypes, recursion, parameters, statements, operators, literals, and all ordinary color categories |
-| [name_roles.bminor](examples/name_roles.bminor) | Same-spelling function names and local variables; AST roles control the colors |
-| [errors.bminor](examples/errors.bminor) | Multiple lexical/syntax errors and valid constructs that survive recovery; expected exit code 1 |
+| Identifier | `LETTER (LETTER \| DIGIT)*`, up to 256 characters |
+| Keyword | `array boolean char else for function if integer print return string void while` |
+| Boolean literal | `true` or `false` |
+| Integer literal | `DIGIT+`. The parser handles unary minus, so `x-2` is a subtraction. |
+| String literal | Double quotes enclosing 0–256 string units |
+| Character literal | Single quotes enclosing one character unit |
+| Operator | `+ - * / % ^ ! ++ -- < <= > >= == != && \|\| =` |
+| Delimiter | `( ) [ ] { } , ; :` |
+| Whitespace | `[ \t\r\n]+` |
+| Line comment | `//` followed by any number of bytes other than CR or LF |
+| Block comment | `/*` through the first `*/` |
+| Invalid | An unrecognized character or a malformed or overlong lexeme |
+| End | A zero-length token at the end of input |
 
-HTML uses embedded CSS and needs no JavaScript or external assets. Both outputs follow the handout's palette, including bold blue keywords, cyan types, gold function names, orange numbers/booleans, warm green text, italic gray comments, and red-underlined errors. Source indentation, comments, and line endings are retained.
+A literal unit is an unescaped ASCII character other than its closing quote, backslash, CR, LF, or NUL, or a backslash followed by any ASCII character other than CR, LF, or NUL. An escape counts as one unit. The lexer keeps the original spelling.
 
-## Design and examination notes
+The scanner consumes the full word before looking up reserved spellings, so `returnValue` is one identifier. It consumes the longest digit sequence, checks two-character operators before one-character operators, and recognizes comments before `/`. Each token keeps its exact lexeme, filename, and half-open source span with byte offsets and one-based line and column. CRLF counts as one line break.
 
-- [Requirements and grading map](docs/requirements.md)
-- [Formal lexical rules](docs/lexical-design.md)
-- [Complete EBNF grammar](docs/grammar.ebnf)
-- [Parser strategy, FIRST/FOLLOW decisions, AST, and recovery](docs/parser-design.md)
-- [Highlighting and output rules](docs/highlighting.md)
-- [Verification results and examination preparation](docs/verification.md)
-- [Development history](docs/development.md)
-- [EBNF appendix notes](docs/appendix-notes.md)
+Unknown characters and malformed lexemes produce `Invalid` tokens and positioned diagnostics. Scanning resumes after the invalid token. An unclosed quote ends at the next line break or EOF, and an unclosed block comment extends to EOF.
 
-The implementation is split across `include/bminor/` and `src/`: source locations/diagnostics, token definitions, lexer, AST, parser, highlighting roles, ANSI/HTML renderers, and the CLI. Tests are in `tests/tests.cpp`.
+## Parser and output
+
+[`docs/grammar.ebnf`](docs/grammar.ebnf) specifies the accepted syntax, including declarations, statements, and expression precedence. The parser in [`src/parser.cpp`](src/parser.cpp) implements those rules with handwritten recursive descent. `while` is reserved and has no statement production.
+
+The grammar has no left recursion. Repeated infix operators and access suffixes use loops. Assignment and exponentiation recurse after consuming an operator and associate to the right. Comparisons share one precedence level, and unary operators bind more tightly than exponentiation.
+
+At a statement boundary, an identifier followed by `:` starts a declaration. An initializer begins with `{` for a list or with an expression-start token. Closing delimiters distinguish absent forms, for example `)` for an empty parameter or argument list and `;` or `)` for omitted `for` clauses. The optional `else` conflicts with the FOLLOW set of a nested statement, so it binds to the nearest unmatched `if`.
+
+AST nodes store their kind, source span, children, and nullable type annotation. Panic-mode recovery reports the offending token and resumes at a semicolon, closing brace, declaration, or statement boundary. Tracking nested braces prevents an initializer's closing brace from ending an enclosing block.
+
+The highlighter uses token kinds for literals, keywords, and comments, and AST roles to color function declarations and calls separately from variables. Both renderers use the same palette. HTML embeds its CSS and marks raw NUL as `␀` so the browser displays it.
