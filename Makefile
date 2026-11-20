@@ -1,5 +1,4 @@
 CXX ?= g++
-CPPFLAGS += -Iinclude
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wextra -Wpedantic
 BUILD ?= build
 
@@ -17,11 +16,11 @@ $(BUILD)/tests: $(LIB_OBJECTS) $(BUILD)/tests.o
 
 $(BUILD)/%.o: src/%.cpp
 	@mkdir -p $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/tests.o: tests/tests.cpp
 	@mkdir -p $(BUILD)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 test: $(BUILD)/tests
 	"$(abspath $(BUILD)/tests)"

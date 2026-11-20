@@ -50,6 +50,7 @@ Options options(int argc, char** argv) {
             if (++i == argc) throw std::runtime_error("-o requires an output filename");
             if (!result.output.empty()) throw std::runtime_error("output filename specified twice");
             result.output = argv[i];
+            if (result.output.empty()) throw std::runtime_error("output filename must not be empty");
         } else if (!positional && (arg == "--format" || arg == "--tokens" ||
                                    arg == "--ast" || arg == "--check")) {
             if (selected) throw std::runtime_error("choose only one output mode");
@@ -66,6 +67,7 @@ Options options(int argc, char** argv) {
         } else if (!positional && arg.size() > 1 && arg[0] == '-') {
             throw std::runtime_error("unknown option: " + arg);
         } else {
+            if (arg.empty()) throw std::runtime_error("source filename must not be empty");
             if (!result.input.empty()) throw std::runtime_error("expected exactly one source filename");
             result.input = arg;
         }
