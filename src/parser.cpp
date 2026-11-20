@@ -97,6 +97,28 @@ void Parser::synchronize(bool in_block, std::size_t attempt_start) {
     }
 }
 
+bool Parser::recover_for_header(std::size_t opening) {
+    std::size_t parentheses = 0;
+    for (std::size_t i = opening; i < next_; ++i) {
+        if (tokens_[i].kind == TokenKind::LeftParen) ++parentheses;
+        if (tokens_[i].kind == TokenKind::RightParen && parentheses > 0) --parentheses;
+    }
+    while (current().kind != TokenKind::End) {
+        const auto kind = current().kind;
+        // A block can identify the body even when the header's ')' is missing.
+        if (kind == TokenKind::LeftBrace) return true;
+        if (kind == TokenKind::RightBrace || kind == TokenKind::KwElse ||
+            kind == TokenKind::KwReturn || kind == TokenKind::KwPrint ||
+            kind == TokenKind::KwIf || kind == TokenKind::KwFor ||
+            (kind == TokenKind::Identifier && current(1).kind == TokenKind::Colon)) return false;
+        if (kind == TokenKind::LeftParen) ++parentheses;
+        if (kind == TokenKind::RightParen && parentheses > 0) --parentheses;
+        take();
+        if (parentheses == 0) return true;
+    }
+    return false;
+}
+
 NodePtr Parser::type(bool parameter) {
     DepthGuard guard(*this);
     const auto kind = current().kind;
@@ -208,12 +230,28 @@ NodePtr Parser::statement() {
     } else if (match(TokenKind::KwFor)) {
         node = std::make_unique<Node>(NodeKind::ForStmt, start.span);
         expect(TokenKind::LeftParen, "'(' after for");
-        append(*node, optional_expression(TokenKind::Semicolon));
-        expect(TokenKind::Semicolon, "';' after for initializer");
-        append(*node, optional_expression(TokenKind::Semicolon));
-        expect(TokenKind::Semicolon, "';' after for condition");
-        append(*node, optional_expression(TokenKind::RightParen));
-        expect(TokenKind::RightParen, "')' after for step");
+        const auto opening = next_ - 1;
+        try {
+            append(*node, optional_expression(TokenKind::Semicolon));
+            expect(TokenKind::Semicolon, "';' after for initializer");
+            append(*node, optional_expression(TokenKind::Semicolon));
+            expect(TokenKind::Semicolon, "';' after for condition");
+            append(*node, optional_expression(TokenKind::RightParen));
+            expect(TokenKind::RightParen, "')' after for step");
+        } catch (const ParseError&) {
+            const bool body = recover_for_header(opening);
+            if (body && current().kind != TokenKind::RightBrace &&
+                current().kind != TokenKind::KwElse && current().kind != TokenKind::End) {
+                const auto body_start = next_;
+                try {
+                    statement();
+                } catch (const ParseError&) {
+                    synchronize(true, body_start);
+                }
+            }
+            return std::make_unique<Node>(NodeKind::ErrorStmt,
+                Span{start.span.begin, tokens_[next_ - 1].span.end}, "for");
+        }
         append(*node, statement());
     } else if (match(TokenKind::KwReturn)) {
         node = std::make_unique<Node>(NodeKind::ReturnStmt, start.span);

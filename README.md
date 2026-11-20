@@ -65,6 +65,8 @@ At a statement boundary, an identifier followed by `:` starts a declaration. An 
 
 AST nodes store their kind, source span, children, and nullable type annotation. Panic-mode recovery reports the offending token and resumes at a semicolon, closing brace, declaration, or statement boundary. Tracking nested braces prevents an initializer's closing brace from ending an enclosing block.
 
+For a malformed `for` header, recovery tracks parentheses through the remaining clauses instead of treating the header's semicolons as statement boundaries. When the body boundary is identifiable, it discards that body with the damaged header and retains an `ErrorStmt` node spanning the loop. Following statements and enclosing `else`/brace boundaries remain available. Independent syntax errors in the body are still reported.
+
 The highlighter uses token kinds for literals, keywords, and comments, and AST roles to color function declarations and calls separately from variables. Both renderers use the same palette. HTML embeds its CSS and marks raw NUL as `␀` so the browser displays it.
 
 ## Parser resource limits

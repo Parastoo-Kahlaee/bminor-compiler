@@ -41,6 +41,7 @@ private:
     [[noreturn]] void fail(const std::string& message);
     void append(Node& parent, NodePtr child);
     void synchronize(bool in_block, std::size_t attempt_start);
+    bool recover_for_header(std::size_t opening);
     NodePtr declaration(bool global);
     NodePtr type(bool parameter = false);
     NodePtr initializer();

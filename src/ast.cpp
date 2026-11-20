@@ -14,6 +14,7 @@ std::string_view node_name(NodeKind kind) {
         NODE_NAME(Param); NODE_NAME(Type); NODE_NAME(BlockStmt);
         NODE_NAME(IfStmt); NODE_NAME(ForStmt); NODE_NAME(ReturnStmt);
         NODE_NAME(PrintStmt); NODE_NAME(ExprStmt); NODE_NAME(EmptyStmt);
+        NODE_NAME(ErrorStmt);
         NODE_NAME(AssignExpr); NODE_NAME(BinaryExpr); NODE_NAME(UnaryExpr);
         NODE_NAME(PostfixExpr); NODE_NAME(CallExpr); NODE_NAME(IndexExpr);
         NODE_NAME(GroupExpr); NODE_NAME(InitList); NODE_NAME(Identifier);

@@ -11,7 +11,7 @@ namespace bminor {
 
 enum class NodeKind {
     Program, VarDecl, FuncDecl, Param, Type,
-    BlockStmt, IfStmt, ForStmt, ReturnStmt, PrintStmt, ExprStmt, EmptyStmt,
+    BlockStmt, IfStmt, ForStmt, ReturnStmt, PrintStmt, ExprStmt, EmptyStmt, ErrorStmt,
     AssignExpr, BinaryExpr, UnaryExpr, PostfixExpr, CallExpr, IndexExpr, GroupExpr,
     InitList, Identifier, IntegerLiteral, BooleanLiteral, StringLiteral, CharLiteral
 };

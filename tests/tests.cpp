@@ -296,6 +296,80 @@ int main() {
               "declaration after a missing type must survive");
     });
 
+    test("malformed for headers do not become standalone statements", [] {
+        const std::vector<std::string> headers{
+            "for (i = ; i < 3; i++)",
+            "for (i = 0; i < ; i++)",
+            "for (i = 0; i < 3; i +)",
+            "for (i = f(, 1); i < 3; i++)"
+        };
+        for (const auto& header : headers) {
+            const std::string source = "main: function integer () = { i: integer; " +
+                header + " { print i; } return 7; } after: integer;";
+            const auto result = program(source);
+            check(result.diagnostics.size() == 1, "for header caused cascading diagnostics: " + header);
+            check(result.root->children.size() == 2, "lost following declaration");
+            const auto& body = *result.root->children[0]->children[2];
+            check(body.children.size() == 3 && body.children[1]->kind == NodeKind::ErrorStmt &&
+                  body.children[1]->text == "for" &&
+                  body.children[1]->children.empty() && body.children[2]->kind == NodeKind::ReturnStmt,
+                  "damaged loop leaked its condition or body into the enclosing block");
+            check(body.children[1]->span.begin.offset == source.find("for (") &&
+                  body.children[1]->span.end.offset == source.find(" return 7;"),
+                  "damaged loop span must include exactly its header and body");
+            check_metadata(*result.root);
+            const auto lexed = scan(source);
+            std::ostringstream out;
+            render_ansi(lexed.tokens, classify(lexed.tokens, result.root.get(), result.diagnostics), out);
+            check(strip_ansi(out.str()) == source, "discarding a damaged AST region must not discard source text");
+        }
+    });
+
+    test("for header recovery respects unbraced bodies and else ownership", [] {
+        const auto unbraced = program("main: function integer () = { i: integer; "
+            "for (i = ; i < 3; i++) if (true) print i; else print 0; i++; return 7; }");
+        check(unbraced.diagnostics.size() == 1, "unbraced loop caused extra diagnostics");
+        const auto& body = *unbraced.root->children[0]->children[2];
+        check(body.children.size() == 4 && body.children[1]->kind == NodeKind::ErrorStmt &&
+              body.children[2]->kind == NodeKind::ExprStmt && body.children[3]->kind == NodeKind::ReturnStmt,
+              "discard exactly one loop body and keep following expression statements");
+
+        const auto nested = program("main: function integer () = { i: integer; "
+            "if (true) for (i = ; i < 3; i++) print i; else print 0; return 7; }");
+        check(nested.diagnostics.size() == 1, "nested loop caused extra diagnostics");
+        const auto& outer = *nested.root->children[0]->children[2]->children[1];
+        check(outer.kind == NodeKind::IfStmt && outer.children.size() == 3 &&
+              outer.children[1]->kind == NodeKind::ErrorStmt && outer.children[2]->kind == NodeKind::PrintStmt,
+              "loop recovery stole the enclosing if's else");
+    });
+
+    test("unfinished for headers preserve enclosing boundaries", [] {
+        const auto brace = program("main: function integer () = { i: integer; "
+            "for (i = ; i < 3; i++ { print i; } return 7; } after: integer;");
+        check(brace.diagnostics.size() == 1 && brace.root->children.size() == 2,
+              "missing parenthesis prevented recovery at the loop body");
+        check(brace.root->children[0]->children[2]->children.back()->kind == NodeKind::ReturnStmt,
+              "lost return after recovered loop body");
+
+        const auto closing = program("main: function void () = { for (i = ; i < 3; i++ } after: integer;");
+        check(closing.diagnostics.size() == 1 && closing.root->children.size() == 2,
+              "for header recovery swallowed its enclosing closing brace");
+
+        const auto following = program("main: function void () = { for (i = ; i < 3; i++ return; }");
+        check(following.diagnostics.size() == 1 &&
+              following.root->children[0]->children[2]->children.back()->kind == NodeKind::ReturnStmt,
+              "unfinished header swallowed a following return");
+    });
+
+    test("damaged for headers do not suppress independent body errors", [] {
+        const auto result = program("main: function void () = { "
+            "for (i = ; i < 3; i++) { x: ; print 1; } return; }");
+        check(result.diagnostics.size() == 2, "must report both header and independent body errors");
+        const auto& body = *result.root->children[0]->children[2];
+        check(body.children.size() == 2 && body.children[0]->kind == NodeKind::ErrorStmt &&
+              body.children[1]->kind == NodeKind::ReturnStmt, "body recovery escaped the damaged loop");
+    });
+
     test("deep and long expressions report limits and continue", [] {
         const auto result = program("main: function void () = { print " + std::string(2000, '(') +
             "1" + std::string(2000, ')') + "; return; } after: integer;");
