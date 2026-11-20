@@ -2,7 +2,7 @@
 
 A C++17 lexer, recursive-descent parser, and AST-aware syntax highlighter for B-Minor. The program reads source code and produces ANSI terminal output or standalone HTML. It also exposes tokens, the syntax tree, and lexical/syntax diagnostics for inspection.
 
-The language baseline is [Douglas Thain's textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf), as requested. See [language choices](docs/language.md) for the exact dialect and phase boundary. Type checking, symbol resolution, program analysis, and code generation belong to later phases.
+The language baseline is [Douglas Thain's textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). See [language choices](docs/language.md) for the exact dialect and phase boundary. Type checking, symbol resolution, program analysis, and code generation belong to later phases.
 
 ## Build and test
 
@@ -69,5 +69,3 @@ HTML uses embedded CSS and needs no JavaScript or external assets. Both outputs 
 - [EBNF appendix notes](docs/appendix-notes.md)
 
 The implementation is split across `include/bminor/` and `src/`: source locations/diagnostics, token definitions, lexer, AST, parser, highlighting roles, ANSI/HTML renderers, and the CLI. Tests are in `tests/tests.cpp`.
-
-This private repository is intended to continue through all three phases. The phase 1 handoff is tagged `phase1-final`. Examiner access must be arranged with the examiner's GitHub username before presentation.
