@@ -24,7 +24,7 @@ $(BUILD)/tests.o: tests/tests.cpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 test: $(BUILD)/tests
-	./$(BUILD)/tests
+	"$(abspath $(BUILD)/tests)"
 
 sanitize:
 	$(MAKE) BUILD=build-sanitize CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" all test

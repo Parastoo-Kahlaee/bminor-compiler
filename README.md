@@ -20,6 +20,15 @@ make sanitize
 
 The [feature example](examples/all_features.bminor) exercises valid syntax, the [name example](examples/name_roles.bminor) shows function and variable colors, and the [error example](examples/errors.bminor) reports multiple errors while producing a partial AST. Exit codes are `0` for success, `1` for source errors, and `2` for command or file errors. Diagnostics go to standard error. `-` reads standard input and `-o FILE` writes output to a file. The test suite covers valid and invalid source, including 400 generated malformed inputs.
 
+`--tokens` runs only the lexer; the other modes also run the parser. Build files can be placed in a relative or absolute directory with `BUILD`, for example:
+
+```sh
+make BUILD=/tmp/bminor-phase1 all test
+/tmp/bminor-phase1/bminor --check examples/all_features.bminor
+```
+
+GitHub Actions checks GCC and Clang builds, the examples, absolute build directories, and address/undefined-behavior sanitizers.
+
 ## Lexical rules
 
 `LETTER` is `[A-Za-z_]` and `DIGIT` is `[0-9]`.
@@ -57,3 +66,19 @@ At a statement boundary, an identifier followed by `:` starts a declaration. An 
 AST nodes store their kind, source span, children, and nullable type annotation. Panic-mode recovery reports the offending token and resumes at a semicolon, closing brace, declaration, or statement boundary. Tracking nested braces prevents an initializer's closing brace from ending an enclosing block.
 
 The highlighter uses token kinds for literals, keywords, and comments, and AST roles to color function declarations and calls separately from variables. Both renderers use the same palette. HTML embeds its CSS and marks raw NUL as `␀` so the browser displays it.
+
+## Parser resource limits
+
+The EBNF describes language syntax. The implementation also bounds recursive work to protect parsing, AST traversal, and tree destruction:
+
+- At most 256 active guarded parser calls. A nested source construct can use several calls, so this does not mean 256 nested parentheses are accepted.
+- At most 256 links in each infix, access, or postfix chain loop.
+- An AST height of at most 256 nodes along a path, including declaration and program nodes.
+
+These limits are separate from the language's identifier and string length rules. A grammatically valid but oversized construct can therefore be rejected. For example, a global integer initializer containing 255 `1` terms joined by `+` reaches the AST-height limit, while 254 terms fit. More enclosing constructs can leave less room for the expression.
+
+Exceeding a limit produces a positioned parser diagnostic such as `AST nesting limit exceeded` or `parser nesting limit exceeded`, returns exit code `1`, and uses panic-mode recovery to continue where possible. A partial AST and highlighted output remain available; an incomplete or oversized construct can be discarded.
+
+## Phase 1 version
+
+The `phase1-final` tag identifies the final Phase 1 snapshot. Continue later phases in this repository so the development history stays intact.

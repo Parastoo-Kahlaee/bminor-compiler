@@ -3,6 +3,9 @@
    identifier, integer_literal, boolean_literal, string_literal, and
    character_literal are terminals produced by the lexer. *)
 
+(* This grammar describes syntax. The implementation's parser and AST resource
+   limits are documented in ../README.md under Parser resource limits. *)
+
 program = { declaration } ;
 
 declaration = identifier ":"
