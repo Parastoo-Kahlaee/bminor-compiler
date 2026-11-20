@@ -81,6 +81,3 @@ These limits are separate from the language's identifier and string length rules
 
 Exceeding a limit produces a positioned parser diagnostic such as `AST nesting limit exceeded` or `parser nesting limit exceeded`, returns exit code `1`, and uses panic-mode recovery to continue where possible. A partial AST and highlighted output remain available; an incomplete or oversized construct can be discarded.
 
-## Phase 1 version
-
-The `phase1-final` tag identifies the final Phase 1 snapshot. Continue later phases in this repository so the development history stays intact.
