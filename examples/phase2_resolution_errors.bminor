@@ -1,0 +1,10 @@
+main: function integer (p: integer) = {
+    p: boolean;
+    missing = also_missing;
+    later();
+    good: integer = 1;
+    print good;
+    return 0;
+}
+
+later: function void () = {}

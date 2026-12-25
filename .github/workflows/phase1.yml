@@ -1,4 +1,4 @@
-name: Phase 1 checks
+name: Front-end checks
 
 on: [push, pull_request]
 
@@ -15,7 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build and run C++ tests
-        run: make -j2 CXX="${{ matrix.compiler }}" all test
+        run: make -j2 CXX="${{ matrix.compiler }}" all test resolution-example
+      - name: Check symbol resolution examples and statuses
+        run: python3 tests/check_resolution_examples.py build/resolve-example
       - name: Check absolute build directories and custom preprocessor flags
         run: make -j2 CXX="${{ matrix.compiler }}" BUILD="$RUNNER_TEMP/bminor-absolute" CPPFLAGS=-DPHASE1_BUILD_CHECK=1 all test
       - name: Reject empty CLI filenames

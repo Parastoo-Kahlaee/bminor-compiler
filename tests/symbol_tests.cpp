@@ -303,6 +303,52 @@ int main() {
         }
     });
 
+
+    test("declaration snapshots select only signatures visible at the call site", [] {
+        Fixture f("f: function integer (x: integer); a: function void () = { f(1); } f: function integer (y: boolean); b: function void () = { f(true); }");
+        const auto id = f.symbol("f").id;
+        const auto* first = f.resolved.table.declaration_at(id, f.position("f(1)"));
+        const auto* second = f.resolved.table.declaration_at(id, f.position("f(true)"));
+        check(first && second && first != second, "declaration snapshots missing");
+        check(first->signature->parameter_types[0].spelling == "integer" &&
+              second->signature->parameter_types[0].spelling == "boolean", "later signature leaked backwards");
+    });
+    test("local prototypes stay inside their declaring block", [] {
+        Fixture f("main: function void () = { { ext: function void (p: integer); ext(1); } ext(2); }");
+        check(f.count(ResolutionCode::UndefinedSymbol) == 1, "local prototype escaped block");
+        check(f.symbol("ext").references.size() == 1, "valid local call missing");
+    });
+    test("parameter names in array bounds obey left-to-right scope", [] {
+        Fixture f("f: function void (n: integer, a: array [n] integer, b: array [later] integer, later: integer) = { print a, b; }");
+        f.valid_parse();
+        check(f.count(ResolutionCode::UndefinedSymbol) == 1, "future parameter visible too soon");
+        check(f.symbol("n").references.size() == 1 && f.symbol("later").references.empty(), "parameter bound binding");
+    });
+    test("array element writes do not disguise an unread array", [] {
+        Fixture f("f: function void (i: integer) = { a: array [2] integer; a[i] = 1; }");
+        check(f.count(ResolutionCode::UnusedVariable) == 1 && !f.symbol("a").is_used, "array write counted as read");
+        check(f.symbol("i").is_used, "index expression not read");
+    });
+    test("unresolved identifiers and rejected declarations have no hover binding", [] {
+        Fixture f("x: integer; x: boolean; f: function void () = { print missing; }");
+        check(!f.resolved.symbol_at(f.position("x:", 1)), "duplicate name falsely points to original");
+        check(!f.resolved.symbol_at(f.position("missing")), "undefined name falsely bound");
+    });
+    test("symbol IDs survive growth and resolution is deterministic", [] {
+        std::string source;
+        for (int i = 0; i < 1000; ++i) source += "x" + std::to_string(i) + ": integer;\n";
+        source += "main: function integer () = { return x0 + x999; }";
+        Fixture f(source);
+        auto second = resolve(*f.parsed.root);
+        check(f.symbol("x0").references.size() == 1 && f.symbol("x999").references.size() == 1, "IDs invalidated by storage growth");
+        check(second.table.symbols().size() == f.resolved.table.symbols().size() &&
+              second.diagnostics.size() == f.resolved.diagnostics.size(), "nondeterministic result sizes");
+        for (std::size_t i = 0; i < second.diagnostics.size(); ++i)
+            check(second.diagnostics[i].message == f.resolved.diagnostics[i].message &&
+                  second.diagnostics[i].span.begin.offset == f.resolved.diagnostics[i].span.begin.offset,
+                  "nondeterministic diagnostic ordering");
+    });
+
     std::cout << cases - failures << '/' << cases << " symbol tests passed\n";
     return failures ? 1 : 0;
 }
