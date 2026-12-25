@@ -21,7 +21,7 @@ The library API is `resolve(*parsed.root)` in [`resolver.hpp`](include/bminor/re
 
 `make test` runs the original 35 test groups and 30 symbol/resolution groups, including valid and invalid scope cases, partial ASTs, declaration-order queries, read/write tracking, generated malformed inputs, and source mutations. The existing sanitizer and CI targets include both suites.
 
-See the [Phase 2 documentation](docs/phase2/README.md) for the design report, requirement coverage, teammate interfaces, test/demo guide, contribution record, and pending Person 2 review checklist.
+See the [Phase 2 documentation](docs/phase2/README.md) for the design report, requirement coverage, teammate interfaces, test/demo guide, contribution record, and AST/scope diagrams.
 
 ## Build and run
 

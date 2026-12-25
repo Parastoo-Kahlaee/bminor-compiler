@@ -17,7 +17,7 @@ documentation. It does not include work attributed to Persons 2 or 3.
 | `77796c2` | Runnable examples, additional regressions, CI example checks | `examples/phase2_*.bminor`, inspection driver, example checker and workflow |
 
 The documentation update adds the design report, requirement mapping, testing
-guide, review checklist, this record, and the README changes. Use the actual Git
+guide, this record, and the README changes. Use the actual Git
 history to inspect its revision and the full changes:
 
 ```sh
@@ -51,9 +51,6 @@ bodies can be queried.
 ## Remaining collaboration actions
 
 - Persons 2 and 3 review the interface contract and record any agreed changes.
-- Person 1 reviews Person 2's actual implementation using `review-person2.md`.
-  That implementation is not present at the base revision, so the review is
-  pending rather than marked complete.
 - Run the cross-component tests from `interfaces.md` once the type checker and
   IntelliSense front end are available.
 - Each member records their own follow-up work and review findings under their

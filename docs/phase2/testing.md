@@ -28,6 +28,9 @@ storage growth, and deterministic output. Several groups cover multiple cases.
 
 ## Demo 1: scopes, shadowing, references, and a prototype
 
+The [AST and scope diagrams](diagrams.md) illustrate this example, with complete
+text listings alongside the charts.
+
 ```sh
 ./build/resolve-example examples/phase2_scopes.bminor 9 15
 ```

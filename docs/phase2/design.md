@@ -13,6 +13,9 @@ for shadowing and informational output for unused variables.
 
 ## Data model
 
+See [AST and scope diagrams](diagrams.md) for a concrete example and complete
+parser/resolver output for the scope demonstration source.
+
 `SymbolTable` owns vectors of scopes and symbols. IDs index those vectors. A
 scope stores its parent, children, source span, declaration-order symbol list,
 and a hash map from name to symbol ID. A symbol stores all fields listed in the

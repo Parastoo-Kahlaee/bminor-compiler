@@ -29,16 +29,25 @@ pages 9 and 10 (PDF pages 10 and 11) contain evaluation and group-work rules.
 | Continue after errors | Independent-error, recovery, mutation and malformed-input tests | Implemented |
 | Avoid hard-coded examples and string-only completion | General AST traversal and lexical binding; queries use symbol IDs | Implemented |
 | Design documentation and limitations | `design.md`, `interfaces.md` | Documented |
+| Explanatory AST and scope diagrams | `diagrams.md` and checked runtime listings | Documentation aid; not a separately mandated export feature |
 | Positive/negative tests and demonstrations | `symbol_tests.cpp`, three source fixtures, inspection driver | Implemented |
-| Review Person 2's component | `review-person2.md` | Pending their implementation |
 | Initial interface coordination | Proposed contracts and integration gates in `interfaces.md` | Ready for team review |
 
-The symbol/scope and name-resolution categories together account for 400/1000
+The symbol/scope and name-resolution categories together account for 40/100
 project points. Their type-dependent boundary (signature compatibility) must be
 tested again once Person 2's implementation is integrated. Completion, type
 checking, and common serialization are not claimed as completed by this change.
 
 ## Individual-participation rules
+
+The assignment does not prescribe branch names, pull requests, a merge method,
+or a mandatory merge into `main`. It requires a shared repository, continued
+development of a member's Phase 1 code, preserved history, and individually
+verifiable contributions. As a team workflow, merge tested components into the
+shared integration branch (normally `main`) so the final submitted revision
+contains all components. A normal merge commit keeps the feature commits and
+their authorship intact. This is a workflow recommendation, not an additional
+assignment rule.
 
 - Preserve the selected member's original Phase 1 history and authorship.
 - Each member uses their own account for their actual implementation, tests,
