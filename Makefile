@@ -14,6 +14,13 @@ $(BUILD)/bminor: $(LIB_OBJECTS) $(BUILD)/main.o
 $(BUILD)/tests: $(LIB_OBJECTS) $(BUILD)/tests.o
 	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
 
+$(BUILD)/symbol-tests: $(LIB_OBJECTS) $(BUILD)/symbol-tests.o
+	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD)/symbol-tests.o: tests/symbol_tests.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
 $(BUILD)/%.o: src/%.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
@@ -22,8 +29,9 @@ $(BUILD)/tests.o: tests/tests.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-test: $(BUILD)/tests
+test: $(BUILD)/tests $(BUILD)/symbol-tests
 	"$(abspath $(BUILD)/tests)"
+	"$(abspath $(BUILD)/symbol-tests)"
 
 sanitize:
 	$(MAKE) BUILD=build-sanitize CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" all test
