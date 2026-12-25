@@ -1,6 +1,27 @@
-# B-Minor compiler · Phase 1
+# B-Minor compiler · Phase 1 and Phase 2 name resolution
 
-A C++17 lexer, parser, and syntax highlighter for [textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). The front end produces a source-located AST and renders source as ANSI terminal text or standalone HTML. Type checking, name resolution, and code generation are outside Phase 1.
+A C++17 front end for [textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). Phase 1 provides a lexer, parser, source-located AST, and ANSI/HTML syntax highlighting. The Phase 2 symbol component adds hierarchical scopes, declaration collection, lexical name resolution, reference tracking, and position-based symbol queries.
+
+Type checking, flow-sensitive initialization warnings, completion context/ranking, hover presentation, and common machine-readable diagnostics remain separate integration work. The existing `bminor` command retains its Phase 1 behavior: `--check` checks lexical and syntax errors, not semantic types or name resolution.
+
+## Phase 2 symbols and scopes
+
+```sh
+make test
+make resolution-example
+./build/resolve-example examples/phase2_scopes.bminor
+./build/resolve-example examples/phase2_scopes.bminor 9 15
+./build/resolve-example examples/phase2_resolution_errors.bminor
+./build/resolve-example examples/phase2_recovery.bminor
+```
+
+The inspection program prints scopes, symbols, and read/write references. Optional one-based line/column arguments inspect visible symbols and the bound identifier at that position. The scope example reports two shadowing warnings and one unused-variable info message, and exits successfully. The error and recovery examples deliberately exit with code `1`. Command/file errors use `2`.
+
+The library API is `resolve(*parsed.root)` in [`resolver.hpp`](include/bminor/resolver.hpp). Its result owns the symbol table and borrows AST nodes, so keep the parsed tree alive. Function prototypes and definitions retain their declaration histories for the type checker. Collecting globals does not permit use before declaration. Each resolved identifier has a stable symbol ID, so shadowed names remain distinct.
+
+`make test` runs the original 35 test groups and 30 symbol/resolution groups, including valid and invalid scope cases, partial ASTs, declaration-order queries, read/write tracking, generated malformed inputs, and source mutations. The existing sanitizer and CI targets include both suites.
+
+See the [Phase 2 documentation](docs/phase2/README.md) for the design report, requirement coverage, teammate interfaces, test/demo guide, contribution record, and AST/scope diagrams.
 
 ## Build and run
 

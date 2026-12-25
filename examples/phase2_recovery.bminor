@@ -1,0 +1,7 @@
+broken: integer = ;
+retained: integer = 2;
+main: function integer () = {
+    if (true && ) print 0;
+    print retained, missing;
+    return 0;
+}

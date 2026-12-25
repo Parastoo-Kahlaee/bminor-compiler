@@ -1,0 +1,21 @@
+scope 0 global parent=none
+scope 1 prototype parent=0
+scope 2 function parent=0
+scope 3 block parent=2
+scope 4 function parent=0
+symbol 0 value variable scope=0 type=integer declared=1:1 declarations=1 initialized=1 used=1
+  reference 5:11 read
+symbol 1 next function scope=0 type=function integer (integer) declared=2:1 declarations=2 initialized=1 used=1
+  reference 11:11 read
+  reference 19:12 read
+symbol 2 main function scope=0 type=function integer () declared=4:1 declarations=1 initialized=1 used=0
+symbol 3 n parameter scope=1 type=integer declared=2:25 declarations=1 initialized=1 used=0
+symbol 4 value variable scope=2 type=integer declared=6:5 declarations=1 initialized=1 used=1
+  reference 11:16 read
+symbol 5 value variable scope=3 type=boolean declared=8:9 declarations=1 initialized=1 used=1
+  reference 9:15 read
+symbol 6 write_only variable scope=2 type=integer declared=12:5 declarations=1 initialized=0 used=0
+  reference 13:5 write
+symbol 7 n parameter scope=4 type=integer declared=17:25 declarations=1 initialized=1 used=1
+  reference 18:9 read
+  reference 19:17 read
