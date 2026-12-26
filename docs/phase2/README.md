@@ -9,12 +9,15 @@ continues the existing C++17 Phase 1 implementation and preserves its history.
 - [Requirement coverage](requirements.md): assignment-to-implementation mapping.
 - [Testing and demonstration](testing.md): commands, examples, expected results.
 - [AST and scope diagrams](diagrams.md): syntax structure, scope hierarchy, and resolved bindings.
+- [Type checking and initialization](type-checking.md): Person 2 rules, recovery,
+  analysis model, demo commands, and limitations.
 - [Contribution record](contributions.md): work packages and participation evidence.
 
 The main `bminor` CLI remains the Phase 1 interface. `make resolution-example`
-builds a separate inspection program for this component. Full type checking,
-initialization-flow warnings, completion context/ranking, hover presentation, and
-unified machine-readable output belong to the remaining Phase 2 assignments.
+builds a separate inspection program for this component, and
+`make semantic-example` does the same for type checking and initialization
+warnings. Completion context/ranking, hover presentation, and
+unified machine-readable output belong to the remaining Phase 2 assignment.
 
 The grading categories relevant here are symbol table/scope management (25/100)
 and name resolution/scope analysis (15/100), with shared contributions to
