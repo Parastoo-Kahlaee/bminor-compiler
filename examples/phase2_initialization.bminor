@@ -1,0 +1,13 @@
+main: function integer () = {
+    a: integer;
+    b: integer;
+    c: integer;
+    d: integer = d + 1;
+    i: integer;
+    print a;
+    if (d > 0) b = 1;
+    print b;
+    for (i = 0; i < d; i++) c = i;
+    print c;
+    return 0;
+}
