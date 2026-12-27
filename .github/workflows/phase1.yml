@@ -18,6 +18,16 @@ jobs:
         run: make -j2 CXX="${{ matrix.compiler }}" all test resolution-example
       - name: Check symbol resolution examples and statuses
         run: python3 tests/check_resolution_examples.py build/resolve-example
+      - name: Check type and initialization examples and statuses
+        run: |
+          make -j2 CXX="${{ matrix.compiler }}" semantic-example
+          ./build/semantic-example examples/phase2_types_ok.bminor
+          ./build/semantic-example examples/phase2_initialization.bminor
+          if ./build/semantic-example examples/phase2_type_errors.bminor; then
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - name: Check absolute build directories and custom preprocessor flags
         run: make -j2 CXX="${{ matrix.compiler }}" BUILD="$RUNNER_TEMP/bminor-absolute" CPPFLAGS=-DPHASE1_BUILD_CHECK=1 all test
       - name: Reject empty CLI filenames

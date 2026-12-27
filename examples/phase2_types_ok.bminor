@@ -1,0 +1,22 @@
+limit: integer = 2 * 2;
+table: array [4] integer = {1, 2, 3, 4};
+
+sum: function integer (values: array [] integer, count: integer);
+show: function void (text: string) = {
+    print text, "\n";
+}
+
+sum: function integer (items: array [] integer, size: integer) = {
+    total: integer = 0;
+    i: integer;
+    for (i = 0; i < size; i++) total = total + items[i];
+    return total;
+}
+
+main: function integer () = {
+    answer: integer;
+    if (sum(table, limit) > 5) answer = 1;
+    else answer = 2;
+    show("done");
+    return answer;
+}

@@ -1,0 +1,12 @@
+twice: function integer (n: integer);
+twice: function integer (n: char) = { return 0; }
+
+main: function integer () = {
+    x: integer = "hi";
+    flag: boolean = 1 + true;
+    if (x) print x;
+    twice(1, 2);
+    twice(true);
+    x[0] = 1;
+    return flag;
+}
