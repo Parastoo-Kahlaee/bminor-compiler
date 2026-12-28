@@ -54,10 +54,18 @@ $(BUILD)/tests.o: tests/tests.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-test: $(BUILD)/tests $(BUILD)/symbol-tests $(BUILD)/type-tests
+$(BUILD)/editor-tests: $(LIB_OBJECTS) $(BUILD)/editor-tests.o
+	$(CXX) $(CXXFLAGS) $^ $(LDFLAGS) -o $@
+
+$(BUILD)/editor-tests.o: tests/editor_tests.cpp
+	@mkdir -p $(BUILD)
+	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
+
+test: $(BUILD)/tests $(BUILD)/symbol-tests $(BUILD)/type-tests $(BUILD)/editor-tests
 	"$(abspath $(BUILD)/tests)"
 	"$(abspath $(BUILD)/symbol-tests)"
 	"$(abspath $(BUILD)/type-tests)"
+	"$(abspath $(BUILD)/editor-tests)"
 
 sanitize:
 	$(MAKE) BUILD=build-sanitize CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" all test
