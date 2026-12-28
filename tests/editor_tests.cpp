@@ -133,6 +133,28 @@ int main() {
             check(rejected, "invalid coordinate accepted");
         }
     });
+    test("completion respects comment and literal insertion boundaries", [] {
+        for (const auto& ending : {"", "\n", "\r", "\r\n"}) {
+            Fixture line(std::string("x: integer; // x|") + ending);
+            check(line.completion().context == "none", "line-comment end offers symbols");
+            Fixture literal(std::string("x: integer; s: string = \"unfinished|") + ending);
+            check(literal.completion().context == "none", "unterminated literal end offers symbols");
+        }
+        Fixture after_comment("x: integer; /* closed */|\n");
+        check(has(after_comment.completion(), "x"), "closed comment suppresses following insertion");
+        Fixture after_line("x: integer; // comment\n|");
+        check(has(after_line.completion(), "x"), "line comment leaks into next line");
+        Fixture invalid_closed("x: integer; f: function void () = { print 'ab'|");
+        check(invalid_closed.completion().context != "none", "closed invalid literal treated as unfinished");
+        Fixture escaped("x: integer; f: function void () = { print \"escaped \\\"|");
+        check(escaped.completion().context == "none", "escaped quote mistaken for literal end");
+    });
+    test("closing a recovered block discards its unfinished call context", [] {
+        Fixture f("use: function void (b: boolean); f: function void () = { use( } |");
+        check(!f.completion().expected_type, "unfinished call leaks beyond closing brace");
+        Fixture nested("outer: function void (s: string); use: function void (b: boolean); f: function void () = { outer(use[) , |");
+        check(!nested.completion().expected_type, "mismatched nested delimiter retains stale parameter");
+    });
     test("ranking is deterministic and replaces the whole identifier", [] {
         Fixture f("aa: integer; ab: integer; f: function void () = { print a|b; }");
         const auto a = f.completion(), b = f.completion();

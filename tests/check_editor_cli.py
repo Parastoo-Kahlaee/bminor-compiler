@@ -63,6 +63,11 @@ assert {i["name"] for i in r["items"]} == {"local"}
 assert query("--complete", "x: bo|", 1)["items"][0]["name"] == "boolean"
 assert query("--complete", "f: function vo|", 1)["items"][0]["name"] == "void"
 assert query("--complete", "x: integer; // x|")["items"] == []
+for ending in ("\n", "\r", "\r\n"):
+    assert query("--complete", "x: integer; // x|" + ending)["context"] == "none"
+    assert query("--complete", 'x: integer; s: string = "unfinished|' + ending, 1)["context"] == "none"
+assert query("--complete", "x: integer; // comment\n|")["items"][0]["name"] == "x"
+assert query("--complete", "use: function void (b: boolean); f: function void () = { use( } |", 1)["expected_type"] is None
 
 # Hover and completion agree on the shadowed symbol ID and real computed type.
 marked = 'x: integer; f: function void () = { x: boolean = true; print |x; }'

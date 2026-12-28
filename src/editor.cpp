@@ -11,6 +11,17 @@ bool identifier_byte(unsigned char c) {
            (c >= '0' && c <= '9') || c == '_';
 }
 
+bool unclosed_literal(const Token& token) {
+    if (token.kind != TokenKind::Invalid || token.lexeme.empty() ||
+        (token.lexeme.front() != '"' && token.lexeme.front() != '\'')) return false;
+    const auto quote = token.lexeme.front();
+    for (std::size_t i = 1; i < token.lexeme.size(); ++i) {
+        if (token.lexeme[i] == '\\') ++i;
+        else if (token.lexeme[i] == quote) return false;
+    }
+    return true;
+}
+
 struct Frame {
     TokenKind opening;
     const Token* callee = nullptr;
@@ -20,8 +31,7 @@ struct Frame {
 // Token context supplements the recovered AST when the parser discarded an
 // unfinished expression. Names and types always come from semantic queries.
 TypePtr expected_argument(const std::vector<const Token*>& before,
-                          const ResolutionResult& resolution, const TypeCheckResult& types,
-                          const Location&) {
+                          const ResolutionResult& resolution, const TypeCheckResult& types) {
     std::vector<Frame> stack;
     for (std::size_t i = 0; i < before.size(); ++i) {
         const auto kind = before[i]->kind;
@@ -34,6 +44,11 @@ TypePtr expected_argument(const std::vector<const Token*>& before,
         } else if (kind == TokenKind::RightParen || kind == TokenKind::RightBracket || kind == TokenKind::RightBrace) {
             const auto opening = kind == TokenKind::RightParen ? TokenKind::LeftParen :
                 kind == TokenKind::RightBracket ? TokenKind::LeftBracket : TokenKind::LeftBrace;
+            // Recovery may skip an unfinished call/index before a closing
+            // delimiter. Discard those frames, but never cross a block boundary
+            // searching for a ')' or ']'.
+            while (!stack.empty() && stack.back().opening != opening &&
+                   stack.back().opening != TokenKind::LeftBrace) stack.pop_back();
             if (!stack.empty() && stack.back().opening == opening) stack.pop_back();
         } else if (kind == TokenKind::Semicolon) {
             // Do not carry an unfinished call across an independent statement.
@@ -107,10 +122,10 @@ CompletionResult complete(const SourceFile& source, const std::vector<Token>& to
         const bool literal = token.kind == TokenKind::String || token.kind == TokenKind::Character || invalid_literal;
         const bool unfinished_comment = token.kind == TokenKind::Invalid && token.lexeme.compare(0, 2, "/*") == 0;
         const bool comment = token.kind == TokenKind::LineComment || token.kind == TokenKind::BlockComment || unfinished_comment;
+        const bool open_at_end = token.kind == TokenKind::LineComment || unfinished_comment || unclosed_literal(token);
         if ((literal || comment) && token.span.begin.offset <= cursor.offset &&
             (cursor.offset < token.span.end.offset ||
-             ((comment || invalid_literal) && token.span.end.offset == source.text.size() && cursor.offset == token.span.end.offset &&
-              (token.kind == TokenKind::LineComment || unfinished_comment || invalid_literal)))) {
+             (open_at_end && cursor.offset == token.span.end.offset))) {
             result.context = "none";
             return result;
         }
@@ -131,7 +146,7 @@ CompletionResult complete(const SourceFile& source, const std::vector<Token>& to
         return result;
     }
 
-    result.expected_type = expected_argument(before, resolution, types, cursor);
+    result.expected_type = expected_argument(before, resolution, types);
     if (result.expected_type) result.context = "argument";
     const auto current_scope = resolution.table.scope_at(cursor);
     for (auto id : resolution.table.visible_symbols(cursor)) {
