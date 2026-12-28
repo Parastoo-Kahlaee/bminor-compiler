@@ -2,7 +2,7 @@
 
 A C++17 front end for [textbook B-Minor](https://dthain.github.io/books/compiler/chapterB.pdf). Phase 1 provides a lexer, parser, source-located AST, and ANSI/HTML syntax highlighting. The Phase 2 symbol component adds hierarchical scopes, declaration collection, lexical name resolution, reference tracking, and position-based symbol queries.
 
-Type checking, flow-sensitive initialization warnings, completion context/ranking, hover presentation, and common machine-readable diagnostics remain separate integration work. The existing `bminor` command retains its Phase 1 behavior: `--check` checks lexical and syntax errors, not semantic types or name resolution.
+Phase 2 also provides structural type checking, flow-sensitive initialization warnings, scoped completion with parameter type ranking, exact-binding hover, and common JSON diagnostics. The existing `bminor` command retains its Phase 1 behavior: `--check` checks lexical and syntax errors. Use `--semantic-check` or `--diagnostics` for all analysis stages, and see [the editor guide](docs/phase2/editor.md) for editor commands.
 
 ## Phase 2 symbols and scopes
 
@@ -101,4 +101,12 @@ The EBNF describes language syntax. The implementation also bounds recursive wor
 These limits are separate from the language's identifier and string length rules. A grammatically valid but oversized construct can therefore be rejected. For example, a global integer initializer containing 255 `1` terms joined by `+` reaches the AST-height limit, while 254 terms fit. More enclosing constructs can leave less room for the expression.
 
 Exceeding a limit produces a positioned parser diagnostic such as `AST nesting limit exceeded` or `parser nesting limit exceeded`, returns exit code `1`, and uses panic-mode recovery to continue where possible. A partial AST and highlighted output remain available; an incomplete or oversized construct can be discarded.
+
+## Phase 2 editor commands
+
+Person 3's IntelliSense and full semantic CLI are available through
+`--complete LINE COL`, `--hover LINE COL`, `--diagnostics`, and `--semantic-check`.
+Existing Phase 1 modes retain their syntax-only behavior.
+See [the editor guide](docs/phase2/editor.md) for demos, JSON formats, tests,
+cursor conventions, and incomplete-input limitations.
 

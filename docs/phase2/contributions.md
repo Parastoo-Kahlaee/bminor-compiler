@@ -50,6 +50,17 @@ bodies can be queried.
 
 ## Remaining collaboration actions
 
+### Person 3 integration update
+
+Person 3's editor/CLI implementation is now available; see [editor.md](editor.md).
+The real Person 2 type checker and initialization pass are integrated in the new
+semantic modes. Validation passed under GCC in WSL: 35 Phase 1, 31 resolver,
+24 type/flow, and 11 editor test groups, plus 35 CLI invocations. The same suites
+passed `make -j2 sanitize`. EOF recovery now retains missing-brace function bodies
+and their scopes; the earlier discarded-body limitation above describes the
+pre-integration implementation. Teammate review is still pending. Codex assisted
+with Person 3 implementation and verification.
+
 - Persons 2 and 3 review the interface contract and record any agreed changes.
 - Run the cross-component tests from `interfaces.md` once the type checker and
   IntelliSense front end are available.
