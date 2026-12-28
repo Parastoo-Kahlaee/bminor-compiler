@@ -1,5 +1,6 @@
 """End-to-end editor acceptance tests against the real semantic pipeline."""
 import json
+import random
 from pathlib import Path
 import subprocess
 import sys
@@ -113,5 +114,28 @@ with tempfile.TemporaryDirectory() as temp:
         unusual = Path(temp) / 'quote"tab\t.bminor'
         unusual.write_text('@;')
         assert json.loads(run(["--diagnostics", str(unusual)], status=1).stdout)[0]["file"] == str(unusual)
+
+# Malformed and truncated input must still produce valid JSON, never a command
+# failure/crash. This exercises the full real pipeline at varied byte positions.
+randomizer = random.Random(20261229)
+base = 'x: integer; use: function void (b: boolean); f: function void () = { flag: boolean = true; use(flag); print x; }\n'
+for index in range(16):
+    cut = randomizer.randrange(len(base))
+    if index % 3 == 0:
+        text = base[:cut]
+    elif index % 3 == 1:
+        text = base[:cut] + base[cut + 1:]
+    else:
+        text = base[:cut] + randomizer.choice(['(', '}', '"', '\x00', 'é']) + base[cut + 1:]
+    offset = randomizer.randrange(len(text) + 1)
+    prefix = text[:offset]
+    line = prefix.count('\n') + 1
+    column = len(prefix.rsplit('\n', 1)[-1].encode()) + 1
+    for args in (["--diagnostics", "-"], ["--complete", str(line), str(column), "-"],
+                 ["--hover", str(line), str(column), "-"]):
+        result = subprocess.run([binary, *args], input=text.encode(), capture_output=True, timeout=10)
+        assert result.returncode in (0, 1), (args, result.returncode, result.stderr)
+        json.loads(result.stdout)
+        checks += 1
 
 print(f"PASS {checks} editor CLI invocations and JSON/semantic assertions")

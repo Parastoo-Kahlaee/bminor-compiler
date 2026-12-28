@@ -124,3 +124,23 @@ paths, option/position validation, input-file protection, and Phase 1 behavior.
 Person 3 work was developed with Codex assistance. Team members should review and
 understand the actual diff; commit history records implementation milestones,
 not a claim about work spread across multiple days or completed teammate review.
+
+## Follow-up debugging coverage
+
+Completion now suppresses suggestions at a line comment's end before LF, CR,
+or CRLF, and at an unterminated literal's end before a newline. Closed invalid
+literals (such as a multi-character char literal) do not suppress completion
+after their closing quote; escaped quotes do not falsely end a literal.
+Delimiter recovery drops unfinished call/index frames when their enclosing
+block closes, preventing a stale expected parameter type outside the block.
+
+Regression tests exercise these boundaries through both the C++ API and CLI.
+A fixed-seed sweep also checks 160 truncated/deleted/mutated inputs for bounded
+replacement ranges, visible completion IDs, and exact hover bindings. The CLI
+suite includes 48 additional malformed-input queries that must return parseable
+JSON and a source status (0 or 1), including control and non-ASCII input bytes.
+
+The follow-up run passed `make -j2 all test` and `make -j2 sanitize`: 104 C++
+test groups (35 front-end, 31 resolver, 24 type/flow, 14 editor) and 91 CLI
+invocations. These are regression checks, not a guarantee of bug-free input
+handling beyond the documented supported contexts.

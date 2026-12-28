@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <functional>
 #include <iostream>
+#include <random>
 #include <stdexcept>
 
 using namespace bminor;
@@ -161,6 +162,31 @@ int main() {
         check(a.items.size() == 2 && a.items[0].name == "aa" && a.items[1].name == "ab", "alphabetical tie break");
         check(a.items[0].name == b.items[0].name && a.replacement.end.offset - a.replacement.begin.offset == 2,
               "unstable result or suffix not replaced");
+    });
+    test("damaged input keeps editor queries bounded and bindings consistent", [] {
+        const std::string base = "x: integer; use: function void (b: boolean); f: function void (p: integer) = { local: boolean = true; { use(local); } print p; }\n";
+        const std::string edits = "abc:;()[]{}\n\t\"'/*=, ";
+        std::mt19937 random(20261229);
+        for (int n = 0; n < 160; ++n) {
+            auto text = base;
+            const auto cut = random() % text.size();
+            if (n % 3 == 0) text.resize(cut);
+            else if (n % 3 == 1) text.erase(cut, 1);
+            else text[cut] = edits[random() % edits.size()];
+            text.insert(random() % (text.size() + 1), "|");
+            Fixture f(text);
+            const auto r = f.completion();
+            check(r.replacement.begin.offset <= f.cursor.offset &&
+                  r.replacement.end.offset >= f.cursor.offset &&
+                  r.replacement.end.offset <= f.source.text.size(), "replacement escapes source/cursor");
+            const auto visible = f.resolution.table.visible_symbols(f.cursor);
+            for (const auto& item : r.items) if (item.symbol) {
+                check(std::find(visible.begin(), visible.end(), *item.symbol) != visible.end(), "nonvisible candidate");
+                check(f.resolution.table.symbol(*item.symbol).name == item.name, "candidate identity changed");
+            }
+            const auto h = f.info();
+            if (h) check(f.resolution.symbol_at(f.cursor) == h->symbol, "hover guessed a different binding");
+        }
     });
     std::cout << cases - failures << '/' << cases << " editor tests passed\n";
     return failures ? 1 : 0;
