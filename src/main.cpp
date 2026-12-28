@@ -1,11 +1,14 @@
 #include "bminor/lexer.hpp"
 #include "bminor/parser.hpp"
 #include "bminor/render.hpp"
+#include "bminor/editor_output.hpp"
+#include "bminor/initialization.hpp"
 
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -14,27 +17,42 @@ namespace {
 
 using namespace bminor;
 
-enum class Mode { Ansi, Html, Tokens, Ast, Check };
+enum class Mode { Ansi, Html, Tokens, Ast, Check, SemanticCheck, Diagnostics, Complete, Hover };
 
 struct Options {
     Mode mode = Mode::Ansi;
     std::string input;
     std::string output;
     bool help = false;
+    std::size_t line = 0;
+    std::size_t column = 0;
 };
 
 const char* usage =
-    "Usage: bminor [--format ansi|html | --tokens | --ast | --check] [-o FILE] SOURCE\n"
+    "Usage: bminor [MODE] [-o FILE] SOURCE\n"
     "\n"
     "  --format ansi|html  Highlight source (default: ansi)\n"
     "  --tokens            Dump all tokens, including comments and whitespace\n"
     "  --ast               Dump the complete or recovered syntax tree\n"
     "  --check             Report lexical and syntax errors without rendering\n"
+    "  --semantic-check    Report errors, warnings and info from all stages\n"
+    "  --diagnostics       Write all diagnostics as a JSON array\n"
+    "  --complete LINE COL Write completion JSON at a one-based byte position\n"
+    "  --hover LINE COL    Write exact-binding hover JSON (or null)\n"
     "  -o FILE             Write output to FILE instead of standard output\n"
     "  -h, --help          Show this help\n"
     "\n"
     "Use - for standard input/output, or -- before a filename beginning with -.\n"
     "Exit codes: 0 success, 1 source errors, 2 command or file errors.\n";
+
+std::size_t coordinate(const std::string& text) {
+    if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos)
+        throw std::runtime_error("cursor coordinates must be positive integers");
+    const auto value = std::stoull(text);
+    if (!value || value > std::numeric_limits<std::size_t>::max())
+        throw std::runtime_error("cursor coordinate is out of range");
+    return static_cast<std::size_t>(value);
+}
 
 Options options(int argc, char** argv) {
     Options result;
@@ -52,11 +70,20 @@ Options options(int argc, char** argv) {
             result.output = argv[i];
             if (result.output.empty()) throw std::runtime_error("output filename must not be empty");
         } else if (!positional && (arg == "--format" || arg == "--tokens" ||
-                                   arg == "--ast" || arg == "--check")) {
+                                   arg == "--ast" || arg == "--check" || arg == "--semantic-check" ||
+                                   arg == "--diagnostics" || arg == "--complete" || arg == "--hover")) {
             if (selected) throw std::runtime_error("choose only one output mode");
             if (arg == "--tokens") selected = Mode::Tokens;
             else if (arg == "--ast") selected = Mode::Ast;
             else if (arg == "--check") selected = Mode::Check;
+            else if (arg == "--semantic-check") selected = Mode::SemanticCheck;
+            else if (arg == "--diagnostics") selected = Mode::Diagnostics;
+            else if (arg == "--complete" || arg == "--hover") {
+                selected = arg == "--complete" ? Mode::Complete : Mode::Hover;
+                if (i + 2 >= argc) throw std::runtime_error(arg + " requires LINE COL");
+                result.line = coordinate(argv[++i]);
+                result.column = coordinate(argv[++i]);
+            }
             else {
                 if (++i == argc) throw std::runtime_error("--format requires ansi or html");
                 const std::string format = argv[i];
@@ -74,8 +101,8 @@ Options options(int argc, char** argv) {
     }
     if (selected) result.mode = *selected;
     if (!result.help && result.input.empty()) throw std::runtime_error("a source filename is required");
-    if (result.mode == Mode::Check && !result.output.empty())
-        throw std::runtime_error("--check does not produce an output file");
+    if ((result.mode == Mode::Check || result.mode == Mode::SemanticCheck) && !result.output.empty())
+        throw std::runtime_error("check modes do not produce an output file");
     return result;
 }
 
@@ -115,12 +142,32 @@ void write_output(const Options& opts, const std::string& text) {
 
 int run(const Options& opts) {
     const auto source = read_source(opts.input);
+    const bool query = opts.mode == Mode::Complete || opts.mode == Mode::Hover;
+    const auto cursor = query ? cursor_location(source, opts.line, opts.column) : Location{};
     auto lexed = Lexer(source).scan();
     std::vector<Diagnostic> diagnostics = lexed.diagnostics;
     ParseResult parsed;
     if (opts.mode != Mode::Tokens) {
         parsed = Parser(lexed.tokens).parse();
         diagnostics.insert(diagnostics.end(), parsed.diagnostics.begin(), parsed.diagnostics.end());
+    }
+    if (opts.mode == Mode::SemanticCheck || opts.mode == Mode::Diagnostics || query) {
+        const auto resolution = resolve(*parsed.root);
+        const auto types = check_types(*parsed.root, resolution);
+        const auto flow = check_initialization(*parsed.root, resolution);
+        const auto combined = editor_diagnostics(diagnostics, resolution, types, flow);
+        if (opts.mode != Mode::Diagnostics) {
+            for (const auto& d : combined) {
+                const auto& at = d.span.begin;
+                std::cerr << at.file << ':' << at.line << ':' << at.column << ": "
+                          << resolution_severity_name(d.severity) << " [" << d.code << "]: " << d.message << '\n';
+            }
+        }
+        if (opts.mode == Mode::Diagnostics) write_output(opts, diagnostics_json(combined));
+        else if (opts.mode == Mode::Complete)
+            write_output(opts, completion_json(complete(source, lexed.tokens, resolution, types, cursor)));
+        else if (opts.mode == Mode::Hover) write_output(opts, hover_json(hover(resolution, types, cursor)));
+        return editor_has_errors(combined) ? 1 : 0;
     }
     for (const auto& error : diagnostics) std::cerr << describe(error) << '\n';
     if (opts.mode == Mode::Check) return diagnostics.empty() ? 0 : 1;

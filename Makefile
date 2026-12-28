@@ -1,5 +1,6 @@
 CXX ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -g -Wall -Wextra -Wpedantic
+PYTHON ?= python3
 BUILD ?= build
 
 LIB_SOURCES := $(filter-out src/main.cpp,$(wildcard src/*.cpp))
@@ -61,11 +62,12 @@ $(BUILD)/editor-tests.o: tests/editor_tests.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) -Iinclude $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-test: $(BUILD)/tests $(BUILD)/symbol-tests $(BUILD)/type-tests $(BUILD)/editor-tests
+test: $(BUILD)/tests $(BUILD)/symbol-tests $(BUILD)/type-tests $(BUILD)/editor-tests $(BUILD)/bminor
 	"$(abspath $(BUILD)/tests)"
 	"$(abspath $(BUILD)/symbol-tests)"
 	"$(abspath $(BUILD)/type-tests)"
 	"$(abspath $(BUILD)/editor-tests)"
+	$(PYTHON) tests/check_editor_cli.py "$(abspath $(BUILD)/bminor)"
 
 sanitize:
 	$(MAKE) BUILD=build-sanitize CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer" all test
