@@ -63,6 +63,7 @@ struct Scope {
     std::vector<ScopeId> children;
     std::vector<SymbolId> symbols;
     std::unordered_map<std::string, SymbolId> names;
+    bool open_ended = false;
 };
 
 // All queries use filename and one-based line/column, not caller-supplied offsets.
@@ -76,7 +77,7 @@ std::string_view scope_kind_name(ScopeKind kind);
 class SymbolTable {
 public:
     explicit SymbolTable(Span source_span);
-    ScopeId add_scope(ScopeKind kind, ScopeId parent, Span span);
+    ScopeId add_scope(ScopeKind kind, ScopeId parent, Span span, bool open_ended = false);
     // Returns nullopt on a same-scope collision; never replaces a symbol.
     std::optional<SymbolId> insert(ScopeId scope, Symbol symbol);
     std::optional<SymbolId> local(ScopeId scope, const std::string& name) const;

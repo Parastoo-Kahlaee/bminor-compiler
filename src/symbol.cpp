@@ -89,10 +89,10 @@ SymbolTable::SymbolTable(Span span) {
     scopes_.push_back({0, ScopeKind::Global, std::nullopt, std::move(span), {}, {}, {}});
 }
 
-ScopeId SymbolTable::add_scope(ScopeKind kind, ScopeId parent, Span span) {
+ScopeId SymbolTable::add_scope(ScopeKind kind, ScopeId parent, Span span, bool open_ended) {
     const auto id = scopes_.size();
     scopes_.at(parent).children.push_back(id);
-    scopes_.push_back({id, kind, parent, std::move(span), {}, {}, {}});
+    scopes_.push_back({id, kind, parent, std::move(span), {}, {}, {}, open_ended});
     return id;
 }
 
@@ -140,7 +140,10 @@ std::optional<ScopeId> SymbolTable::scope_at(const Location& at) const {
     while (true) {
         const auto& children = scope(current).children;
         const auto found = std::find_if(children.begin(), children.end(), [&](ScopeId id) {
-            return contains(scope(id).span, at);
+            const auto& child = scope(id);
+            return contains(child.span, at) ||
+                (child.open_ended && precedes_or_equals(child.span.end, at) &&
+                 precedes_or_equals(at, child.span.end));
         });
         if (found == children.end()) return current;
         current = *found;

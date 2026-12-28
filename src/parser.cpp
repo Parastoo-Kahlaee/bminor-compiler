@@ -194,7 +194,8 @@ NodePtr Parser::declaration(bool global) {
         if (match(TokenKind::Assign)) append(*node, initializer());
         expect(TokenKind::Semicolon, "';' after declaration");
     }
-    node->span.end = tokens_[next_ - 1].span.end;
+    node->span.end = function && node->children.size() == 3
+        ? node->children[2]->span.end : tokens_[next_ - 1].span.end;
     return node;
 }
 
@@ -221,7 +222,13 @@ NodePtr Parser::block() {
             synchronize(true, start);
         }
     }
-    node->span.end = expect(TokenKind::RightBrace, "'}' after block").span.end;
+    if (current().kind == TokenKind::End) {
+        diagnostics_.push_back({current().span, "parser", "expected '}' after block, found End"});
+        node->span.end = current().span.end;
+        node->open_ended = true;
+    } else {
+        node->span.end = take().span.end;
+    }
     return node;
 }
 
