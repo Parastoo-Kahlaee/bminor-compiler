@@ -149,9 +149,9 @@ private:
         const auto& type = *node.children[1];
         if (node.kind == NodeKind::FuncDecl) {
             const bool definition = node.children.size() == 3;
-            const Span extent{type.span.begin, node.span.end};
+            const Span extent{type.span.begin, definition ? node.children[2]->span.end : node.span.end};
             const auto inner = result_.table.add_scope(definition ? ScopeKind::Function : ScopeKind::Prototype,
-                                                       scope, extent);
+                                                       scope, extent, definition && node.children[2]->open_ended);
             parameters(type, inner);
             if (definition) block(*node.children[2], inner, false);
         } else {
@@ -161,7 +161,7 @@ private:
     }
 
     void block(const Node& node, ScopeId scope, bool nested = true) {
-        if (nested) scope = result_.table.add_scope(ScopeKind::Block, scope, node.span);
+        if (nested) scope = result_.table.add_scope(ScopeKind::Block, scope, node.span, node.open_ended);
         result_.node_scopes[&node] = scope;
         for (const auto& child : node.children) statement(*child, scope);
     }

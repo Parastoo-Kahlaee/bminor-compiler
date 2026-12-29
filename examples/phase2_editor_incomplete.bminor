@@ -1,0 +1,4 @@
+consume: function void (enabled: boolean);
+main: function integer () = {
+    count: boolean = true;
+    consume(co

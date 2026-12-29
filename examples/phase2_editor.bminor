@@ -1,0 +1,7 @@
+count: integer = 7;
+consume: function void (enabled: boolean);
+main: function integer () = {
+    count: boolean = true;
+    consume(count);
+    return 0;
+}

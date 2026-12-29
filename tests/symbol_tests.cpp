@@ -349,6 +349,20 @@ int main() {
                   "nondeterministic diagnostic ordering");
     });
 
+    test("EOF recovery retains nested scopes and parameters", [] {
+        Fixture f("f: function void (p: integer) = { outer: integer; { inner: boolean; print p;\n");
+        check(!f.parsed.diagnostics.empty(), "missing braces accepted silently");
+        const auto eof = f.lexed.tokens.back().span.begin;
+        auto visible = f.resolved.table.visible_symbols(eof);
+        for (const auto& name : {"p", "outer", "inner"}) {
+            check(std::any_of(visible.begin(), visible.end(), [&](SymbolId id) {
+                return f.resolved.table.symbol(id).name == name;
+            }), std::string("lost recovered symbol: ") + name);
+        }
+        Fixture closed("f: function void (p: integer) = { local: integer; }");
+        check(closed.resolved.table.visible_symbols(closed.lexed.tokens.back().span.begin).size() == 1,
+              "closed function leaks locals at EOF");
+    });
     std::cout << cases - failures << '/' << cases << " symbol tests passed\n";
     return failures ? 1 : 0;
 }

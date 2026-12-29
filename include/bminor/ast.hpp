@@ -22,6 +22,8 @@ struct Node {
     std::string text;
     std::optional<std::string> type_annotation;
     std::size_t height = 1;
+    // An EOF-recovered block has no closing brace; its scope includes EOF.
+    bool open_ended = false;
     std::vector<std::unique_ptr<Node>> children;
 
     Node(NodeKind kind, Span span, std::string text = {});

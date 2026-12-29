@@ -102,6 +102,12 @@ without errors is not a guarantee of syntactic or type correctness.
 
 ## Parallel development and integration checks
 
+Person 3 now consumes the concrete Person 2 `TypeCheckResult::type_at`,
+`declaration_types`, and structural `accepts` interfaces. See [editor.md](editor.md)
+for the editor API, JSON schema, recovery contract, commands and limitations.
+`Node::open_ended` and `Scope::open_ended` mark EOF-recovered blocks; only these
+scopes include their end position. Existing closed-scope queries remain half-open.
+
 Person 2 can build type primitives and tests against the retained declaration
 syntax. Person 3 can build output adapters and context logic against the query
 API. Neither needs to reimplement name resolution. Keep each member's feature
